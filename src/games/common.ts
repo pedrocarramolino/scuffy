@@ -100,11 +100,10 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.restore();
   // ojos
   for (const e of [EYE_L, EYE_R]) {
-    if (face === 'closed' || face === 'happy') {
+    if (face === 'closed') {
       g.lineWidth = 7;
       g.beginPath();
-      if (face === 'happy') { g.moveTo(e.cx - 19, e.cy + 12); g.bezierCurveTo(e.cx - 19, e.cy - 19, e.cx + 19, e.cy - 19, e.cx + 19, e.cy + 12); }
-      else { g.moveTo(e.cx - 18, e.cy - 2); g.quadraticCurveTo(e.cx, e.cy + 13, e.cx + 18, e.cy - 2); }
+      { g.moveTo(e.cx - 18, e.cy - 2); g.quadraticCurveTo(e.cx, e.cy + 13, e.cx + 18, e.cy - 2); }
       g.stroke();
       continue;
     }

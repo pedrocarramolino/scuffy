@@ -63,7 +63,7 @@ const F = (o: Partial<Face>): Face => ({
 
 const FACES: Record<Mood, Face> = {
   normal: F({}),
-  happy: F({ eyes: 'arcUp' }),
+  happy: F({ gaze: [0, -1] }),
   veryHappy: F({ eyes: 'arcUp', mouth: 'bigGrin', blush: true, fx: ['sparkle'] }),
   sad: F({ lidL: [0.1, 0.42], lidR: [0.1, 0.42], gaze: [0, 4], brows: 'sad', mouth: 'frown', fx: ['tear'] }),
   angry: F({ lidL: [0.46, 0.16], lidR: [0.46, 0.16], gaze: [0, 1], brows: 'angry', mouth: 'angry', fx: ['vein'] }),
@@ -74,6 +74,14 @@ const FACES: Record<Mood, Face> = {
   sick: F({ lidL: [0.36, 0.42], lidR: [0.36, 0.42], gaze: [0, 2], mouth: 'wavy', fx: ['sick', 'sweat'] }),
   love: F({ iris: 'heart', mouth: 'grin', blush: true, fx: ['hearts'] }),
   mischievous: F({ lidL: [0.16, 0.16], lidR: [0.5, 0.42], gaze: [5, 0], brows: 'sly', mouth: 'smirk' }),
+};
+
+// Los ojos cerrados de alegría solo duran un momento: como estado de ánimo
+// mantenido, Scuffy sigue con los ojos abiertos para que se le vean.
+const JOY_BLINK_MS = 700;
+const HAPPY_CLOSED = F({ eyes: 'arcUp' });
+const OPEN_WHILE_LASTING: Partial<Record<Mood, Face>> = {
+  veryHappy: F({ gaze: [0, -2], mouth: 'bigGrin', blush: true, fx: ['sparkle'] }),
 };
 
 const MOUTH_FILL = `fill="#5B2A24" stroke="${OUTLINE}" stroke-width="4" stroke-linejoin="round"`;
@@ -202,9 +210,13 @@ export class PetCharacter {
 
   /** Expresión temporal que vuelve sola a la normal. */
   react(mood: Mood, ms = 1400) {
-    this.override = { mood, until: performance.now() + ms };
+    const now = performance.now();
+    this.override = { mood, until: now + ms };
+    // Un parpadeo feliz corto con los ojos cerrados y luego ojos abiertos.
+    this.joyClosedUntil = mood === 'happy' || mood === 'veryHappy' ? now + Math.min(ms, JOY_BLINK_MS) : 0;
     this.renderFace();
   }
+  private joyClosedUntil = 0;
 
   play(a: PetAnimation) {
     if (CONTINUOUS.has(a)) {
@@ -515,11 +527,20 @@ export class PetCharacter {
     return this._mood;
   }
 
+  /** Cara a dibujar: ojos cerrados de alegría solo durante el parpadeo feliz. */
+  private faceFor(m: Mood): [string, Face] {
+    if (performance.now() < this.joyClosedUntil) {
+      return m === 'veryHappy' ? [m + ':closed', FACES.veryHappy] : [m + ':closed', HAPPY_CLOSED];
+    }
+    const open = OPEN_WHILE_LASTING[m];
+    return open ? [m + ':open', open] : [m, FACES[m]];
+  }
+
   private renderFace(force = false) {
-    const m = this.effectiveMood();
-    if (!force && m === this.faceKey) return;
-    this.faceKey = m;
-    const f = (this.face = FACES[m]);
+    const [key, f] = this.faceFor(this.effectiveMood());
+    if (!force && key === this.faceKey) return;
+    this.faceKey = key;
+    this.face = f;
     const open = f.eyes === 'open';
     for (const s of ['L', 'R'] as const) {
       this.q['eye' + s].style.display = open ? '' : 'none';
