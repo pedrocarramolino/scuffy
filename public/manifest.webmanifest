@@ -1,0 +1,11 @@
+{
+  "name": "Scuffy",
+  "short_name": "Scuffy",
+  "description": "Cuida de Scuffy, juega a minijuegos y vístela con lo que ganes.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4EDE5",
+  "theme_color": "#F4EDE5",
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

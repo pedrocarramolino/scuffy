@@ -1,0 +1,245 @@
+// Utilidades de dibujo compartidas por los minijuegos.
+import { BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, MASK_L, NOSE, TAIL } from '../pet/paths';
+import { IRIS, OUTLINE, type SkinColors } from '../pet/skins';
+
+const paths = typeof Path2D !== 'undefined'
+  ? { body: new Path2D(BODY), earOut: new Path2D(EAR_OUT), earIn: new Path2D(EAR_IN), tail: new Path2D(TAIL), nose: new Path2D(NOSE) }
+  : null;
+
+export const C = {
+  outline: OUTLINE,
+  cream: '#F4EDE5',
+  ink: '#291D19',
+  sky: '#BDE8F7',
+  grass: '#8BCB5C',
+  red: '#E85A4F',
+  yellow: '#FFD95A',
+  blue: '#6EC1F0',
+  green: '#6BBF59',
+  purple: '#8E5BD0',
+  orange: '#F08A24',
+  pink: '#F27FA7',
+};
+
+export type PetFace = 'normal' | 'happy' | 'sad' | 'surprised' | 'closed';
+
+/**
+ * Dibuja a Scuffy en Canvas con la misma geometría que el SVG.
+ * (x, y) = centro de la base; w = ancho del cuerpo en px.
+ */
+export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w: number, skin: SkinColors, face: PetFace = 'normal', opts: { flip?: boolean; rot?: number; squash?: number } = {}) {
+  if (!paths) return;
+  const s = w / 260;
+  g.save();
+  g.translate(x, y);
+  if (opts.rot) g.rotate(opts.rot);
+  const sq = opts.squash ?? 1;
+  g.scale((opts.flip ? -s : s) / Math.sqrt(sq), s * sq);
+  g.translate(-150, -250);
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = OUTLINE;
+  g.lineWidth = 6;
+  // cola
+  g.fillStyle = skin.fur;
+  g.fill(paths.tail);
+  g.save();
+  g.clip(paths.tail);
+  g.strokeStyle = skin.stripe;
+  g.lineWidth = 11;
+  g.beginPath();
+  g.moveTo(262, 202); g.lineTo(262, 246);
+  g.moveTo(270, 194); g.lineTo(300, 222);
+  g.moveTo(274, 176); g.lineTo(310, 176);
+  g.stroke();
+  g.restore();
+  g.strokeStyle = OUTLINE;
+  g.lineWidth = 6;
+  g.stroke(paths.tail);
+  // orejas
+  for (const m of [false, true]) {
+    g.save();
+    if (m) { g.translate(300, 0); g.scale(-1, 1); }
+    g.fillStyle = skin.shade;
+    g.fill(paths.earOut);
+    g.stroke(paths.earOut);
+    g.fillStyle = skin.earIn;
+    g.fill(paths.earIn);
+    g.restore();
+  }
+  // cuerpo
+  g.fillStyle = skin.fur;
+  g.fill(paths.body);
+  g.save();
+  g.clip(paths.body);
+  g.fillStyle = skin.belly;
+  g.beginPath();
+  g.ellipse(150, 226, 106, 62, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  g.stroke(paths.body);
+  // antifaz
+  g.fillStyle = skin.mask;
+  g.beginPath();
+  g.ellipse(MASK_L.cx, MASK_L.cy, MASK_L.rx, MASK_L.ry, (MASK_L.rot * Math.PI) / 180, 0, Math.PI * 2);
+  g.ellipse(300 - MASK_L.cx, MASK_L.cy, MASK_L.rx, MASK_L.ry, (-MASK_L.rot * Math.PI) / 180, 0, Math.PI * 2);
+  g.fill();
+  // ojos
+  for (const e of [EYE_L, EYE_R]) {
+    if (face === 'closed' || face === 'happy') {
+      g.lineWidth = 7;
+      g.beginPath();
+      if (face === 'happy') { g.moveTo(e.cx - 18, e.cy + 7); g.quadraticCurveTo(e.cx, e.cy - 15, e.cx + 18, e.cy + 7); }
+      else { g.moveTo(e.cx - 18, e.cy - 2); g.quadraticCurveTo(e.cx, e.cy + 13, e.cx + 18, e.cy - 2); }
+      g.stroke();
+      continue;
+    }
+    const big = face === 'surprised';
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(e.cx, e.cy, 31, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 5; g.stroke();
+    const dy = face === 'sad' ? 4 : 0;
+    g.fillStyle = IRIS;
+    g.beginPath(); g.arc(e.cx, e.cy + dy, big ? 15 : 21, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#101010';
+    g.beginPath(); g.arc(e.cx, e.cy + dy, big ? 9 : 13, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath(); g.arc(e.cx + 6, e.cy - 7 + dy, 6, 0, Math.PI * 2); g.fill();
+  }
+  // nariz y boca
+  g.fillStyle = '#101010';
+  g.fill(paths.nose);
+  g.lineWidth = 5;
+  g.beginPath();
+  if (face === 'sad') { g.moveTo(139, 168); g.quadraticCurveTo(150, 158, 161, 168); g.stroke(); }
+  else if (face === 'surprised') { g.fillStyle = '#5B2A24'; g.ellipse(150, 166, 8, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
+  else { g.moveTo(139, 160); g.quadraticCurveTo(150, 169, 161, 160); g.stroke(); }
+  g.restore();
+}
+
+export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+}
+
+export function txt(g: CanvasRenderingContext2D, s: string, x: number, y: number, size = 20, color = C.ink, align: CanvasTextAlign = 'center', weight = 800) {
+  g.fillStyle = color;
+  g.font = `${weight} ${size}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`;
+  g.textAlign = align;
+  g.textBaseline = 'middle';
+  g.fillText(s, x, y);
+}
+
+export function bg(g: CanvasRenderingContext2D, top: string, bottom: string, w = 360, h = 640) {
+  const grd = g.createLinearGradient(0, 0, 0, h);
+  grd.addColorStop(0, top);
+  grd.addColorStop(1, bottom);
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+}
+
+export function circle(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string, stroke = true, lw = 3) {
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.fillStyle = fill;
+  g.fill();
+  if (stroke) {
+    g.lineWidth = lw;
+    g.strokeStyle = C.outline;
+    g.stroke();
+  }
+}
+
+export const SYMBOLS = ['heart', 'star', 'moon', 'drop', 'leaf', 'paw', 'bolt', 'flower', 'cloud', 'diamond', 'note', 'mushroom'] as const;
+export type Sym = (typeof SYMBOLS)[number];
+export const SYMBOL_COLORS: Record<Sym, string> = {
+  heart: '#E84A72', star: '#FFD95A', moon: '#B9A7F0', drop: '#6EC1F0', leaf: '#6BBF59', paw: '#A98778',
+  bolt: '#F5B82E', flower: '#F27FA7', cloud: '#E7F2FA', diamond: '#59D0C4', note: '#8E5BD0', mushroom: '#E85A4F',
+};
+
+/** Dibuja un símbolo centrado en (x, y) de tamaño s (≈ diámetro). */
+export function drawSymbol(g: CanvasRenderingContext2D, sym: Sym, x: number, y: number, s: number, fill?: string, stroke: string | null = C.outline, rot = 0, mirror = false) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.scale((mirror ? -1 : 1) * (s / 100), s / 100);
+  g.beginPath();
+  switch (sym) {
+    case 'heart':
+      g.moveTo(0, 38); g.bezierCurveTo(-60, 0, -48, -46, -18, -46); g.bezierCurveTo(-6, -46, 0, -36, 0, -30);
+      g.bezierCurveTo(0, -36, 6, -46, 18, -46); g.bezierCurveTo(48, -46, 60, 0, 0, 38); break;
+    case 'star':
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 22 : 48; const a = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      g.closePath(); break;
+    case 'moon':
+      g.arc(0, 0, 44, Math.PI * 0.3, Math.PI * 1.7); g.bezierCurveTo(-10, -30, -10, 30, 26, 34); g.closePath(); break;
+    case 'drop':
+      g.moveTo(0, -48); g.bezierCurveTo(20, -18, 38, 4, 38, 18); g.arc(0, 18, 38, 0, Math.PI); g.bezierCurveTo(-38, 4, -20, -18, 0, -48); break;
+    case 'leaf':
+      g.moveTo(-40, 40); g.bezierCurveTo(-40, -20, 0, -46, 44, -44); g.bezierCurveTo(46, 0, 20, 40, -40, 40); break;
+    case 'paw':
+      g.ellipse(0, 16, 28, 24, 0, 0, Math.PI * 2);
+      for (const [px, py] of [[-34, -14], [-12, -36], [12, -36], [34, -14]]) { g.moveTo(px + 12, py); g.ellipse(px, py, 12, 14, 0, 0, Math.PI * 2); }
+      break;
+    case 'bolt':
+      g.moveTo(10, -48); g.lineTo(-30, 6); g.lineTo(-2, 6); g.lineTo(-12, 48); g.lineTo(32, -10); g.lineTo(4, -10); g.closePath(); break;
+    case 'flower':
+      for (let i = 0; i < 5; i++) { const a = (i * 2 * Math.PI) / 5; g.moveTo(Math.cos(a) * 26 + 20, Math.sin(a) * 26); g.arc(Math.cos(a) * 26, Math.sin(a) * 26, 20, 0, Math.PI * 2); }
+      break;
+    case 'cloud':
+      g.moveTo(-40, 24); g.arc(-26, 6, 20, Math.PI * 0.6, Math.PI * 1.6); g.arc(4, -10, 28, Math.PI * 1.1, Math.PI * 1.95);
+      g.arc(32, 8, 18, Math.PI * 1.4, Math.PI * 0.4); g.closePath(); break;
+    case 'diamond':
+      g.moveTo(0, -46); g.lineTo(38, -10); g.lineTo(0, 46); g.lineTo(-38, -10); g.closePath(); break;
+    case 'note':
+      g.ellipse(-14, 30, 18, 13, -0.4, 0, Math.PI * 2); g.moveTo(2, 28); g.lineTo(2, -44); g.lineTo(34, -32); g.lineTo(34, -18); g.lineTo(6, -28); break;
+    case 'mushroom':
+      g.moveTo(-46, 0); g.bezierCurveTo(-46, -50, 46, -50, 46, 0); g.closePath();
+      g.rect(-16, 0, 32, 40); break;
+  }
+  g.fillStyle = fill ?? SYMBOL_COLORS[sym];
+  g.fill();
+  if (stroke) {
+    g.lineWidth = 7;
+    g.strokeStyle = stroke;
+    g.lineJoin = 'round';
+    g.stroke();
+  }
+  g.restore();
+}
+
+export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+export const randInt = (a: number, b: number) => Math.floor(rand(a, b + 1));
+export const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+export function shuffle<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+export const inRect = (x: number, y: number, r: { x: number; y: number; w: number; h: number }) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+
+/** Botón dibujado en canvas. */
+export function button(g: CanvasRenderingContext2D, r: { x: number; y: number; w: number; h: number }, label: string, fill = '#fff', size = 22, pressed = false) {
+  g.save();
+  rr(g, r.x, r.y + (pressed ? 3 : 0), r.w, r.h, 16);
+  g.fillStyle = fill;
+  g.fill();
+  g.lineWidth = 3.5;
+  g.strokeStyle = C.outline;
+  g.stroke();
+  txt(g, label, r.x + r.w / 2, r.y + r.h / 2 + (pressed ? 3 : 0), size);
+  g.restore();
+}
+
+export function keyDir(keys: Set<string>) {
+  let x = 0;
+  let y = 0;
+  if (keys.has('ArrowLeft') || keys.has('a')) x -= 1;
+  if (keys.has('ArrowRight') || keys.has('d')) x += 1;
+  if (keys.has('ArrowUp') || keys.has('w')) y -= 1;
+  if (keys.has('ArrowDown') || keys.has('s')) y += 1;
+  return { x, y };
+}

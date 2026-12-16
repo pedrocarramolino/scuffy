@@ -1,0 +1,65 @@
+export type Category = 'skin' | 'head' | 'face' | 'neck' | 'bg' | 'food';
+
+export interface Item {
+  id: string;
+  name: string;
+  category: Category;
+  price: number;
+  level?: number;
+  effect?: { hunger?: number; fun?: number; health?: number };
+}
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  skin: 'Aspectos',
+  head: 'Cabeza',
+  face: 'Cara',
+  neck: 'Cuello',
+  bg: 'Fondos',
+  food: 'Comida',
+};
+
+export const ITEMS: Item[] = [
+  { id: 'skin-original', name: 'Original', category: 'skin', price: 0 },
+  { id: 'skin-rosa', name: 'Algodón rosa', category: 'skin', price: 60 },
+  { id: 'skin-medianoche', name: 'Medianoche', category: 'skin', price: 120 },
+  { id: 'skin-canela', name: 'Canela', category: 'skin', price: 200 },
+  { id: 'skin-galaxia', name: 'Galaxia', category: 'skin', price: 600, level: 8 },
+  { id: 'skin-dorado', name: 'Dorado', category: 'skin', price: 1500, level: 12 },
+
+  { id: 'head-gorra', name: 'Gorra', category: 'head', price: 40 },
+  { id: 'head-lazo', name: 'Lazo', category: 'head', price: 40 },
+  { id: 'head-gorro', name: 'Gorro de lana', category: 'head', price: 80 },
+  { id: 'head-chistera', name: 'Sombrero de copa', category: 'head', price: 250 },
+  { id: 'head-corona', name: 'Corona', category: 'head', price: 800, level: 10 },
+
+  { id: 'face-gafas', name: 'Gafas redondas', category: 'face', price: 50 },
+  { id: 'face-bigote', name: 'Bigote', category: 'face', price: 70 },
+  { id: 'face-gafas-sol', name: 'Gafas de sol', category: 'face', price: 120 },
+  { id: 'face-monoculo', name: 'Monóculo', category: 'face', price: 300 },
+
+  { id: 'neck-pajarita', name: 'Pajarita', category: 'neck', price: 45 },
+  { id: 'neck-bufanda', name: 'Bufanda', category: 'neck', price: 90 },
+  { id: 'neck-collar', name: 'Collar con cascabel', category: 'neck', price: 150 },
+
+  { id: 'bg-playa', name: 'Playa', category: 'bg', price: 150 },
+  { id: 'bg-bosque', name: 'Bosque', category: 'bg', price: 150 },
+  { id: 'bg-espacio', name: 'Espacio', category: 'bg', price: 400 },
+
+  { id: 'food-manzana', name: 'Manzana', category: 'food', price: 3, effect: { hunger: 10 } },
+  { id: 'food-zanahoria', name: 'Zanahoria', category: 'food', price: 4, effect: { hunger: 12 } },
+  { id: 'food-leche', name: 'Leche', category: 'food', price: 5, effect: { hunger: 12, health: 3 } },
+  { id: 'food-bocadillo', name: 'Bocadillo', category: 'food', price: 8, effect: { hunger: 22 } },
+  { id: 'food-helado', name: 'Helado', category: 'food', price: 9, effect: { hunger: 14, fun: 6 } },
+  { id: 'food-pescado', name: 'Pescado', category: 'food', price: 10, effect: { hunger: 26 } },
+  { id: 'food-pizza', name: 'Pizza', category: 'food', price: 12, effect: { hunger: 32 } },
+  { id: 'food-tarta', name: 'Tarta', category: 'food', price: 18, effect: { hunger: 28, fun: 10 } },
+  { id: 'food-medicina', name: 'Medicina', category: 'food', price: 20, effect: { health: 60 } },
+];
+
+export const ITEM_BY_ID: Record<string, Item> = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
+
+export const BACKGROUNDS: Record<string, string> = {
+  'bg-playa': 'linear-gradient(180deg,#8FD3F4 0%,#BDE8F7 45%,#4FB3D9 46%,#7CC8E3 60%,#F3D9A4 61%,#E9C988 100%)',
+  'bg-bosque': 'linear-gradient(180deg,#BFE6B5 0%,#9ED39A 40%,#5E9E5B 41%,#7DB56B 62%,#6E9E4E 63%,#5C8A40 100%)',
+  'bg-espacio': 'radial-gradient(circle at 75% 20%,#6D5BA8 0,#2A2150 30%,#130F2B 70%)',
+};
