@@ -1,4 +1,4 @@
-import { BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, EYE_R_SIZE, MASK_L, MIRROR, NOSE, TAIL, TAIL_STRIPES, VIEWBOX } from './paths';
+import { BELLY, BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, EYE_R_SIZE, IRIS_IN, MASK_L, MIRROR, MUZZLE, TAIL, TAIL_STRIPES, VIEWBOX } from './paths';
 import { getSkin, OUTLINE } from './skins';
 import { accessorySVG } from './accessories';
 import { Spring, prefersReducedMotion } from '../spring';
@@ -79,17 +79,17 @@ const FACES: Record<Mood, Face> = {
 const MOUTH_FILL = `fill="#5B2A24" stroke="${OUTLINE}" stroke-width="4" stroke-linejoin="round"`;
 const TONGUE = 'fill="#E8798A"';
 const MOUTHS: Record<string, string> = {
-  smile: `<path class="ln" d="M139 160 Q150 169 161 160"/>`,
+  smile: `<path class="ln" style="stroke:#141010;stroke-width:4.2" d="M138.5 160 C139.5 166.5 144.5 169.5 150 169.5 C155.5 169.5 160.5 166.5 161.5 160"/>`,
   grin: `<path ${MOUTH_FILL} d="M135 157 Q150 161 165 157 Q163 177 150 178 Q137 177 135 157Z"/><path ${TONGUE} d="M143 171 Q150 166 157 171 Q155 176 150 176 Q145 176 143 171Z"/>`,
   bigGrin: `<path ${MOUTH_FILL} d="M129 155 Q150 160 171 155 Q169 183 150 184 Q131 183 129 155Z"/><path ${TONGUE} d="M140 176 Q150 168 160 176 Q157 182 150 182 Q143 182 140 176Z"/>`,
-  pout: `<path class="ln" d="M143 167 Q150 160 157 167"/>`,
+  pout: `<path class="ln" style="stroke:#141010;stroke-width:4" d="M143 168 C144 163.5 146.5 162 150 162 C153.5 162 156 163.5 157 168"/>`,
   frown: `<path class="ln" d="M139 168 Q150 158 161 168"/>`,
   angry: `<path class="ln" d="M139 168 Q150 161 161 168"/>`,
   sleepO: `<ellipse cx="150" cy="164" rx="5" ry="6" ${MOUTH_FILL}/>`,
   flat: `<path class="ln" d="M141 164 L159 163"/>`,
   hungry: `<path ${MOUTH_FILL} d="M137 158 Q150 155 163 158 Q161 178 150 178 Q139 178 137 158Z"/><path ${TONGUE} d="M142 172 Q150 165 158 172 Q155 177 150 177 Q145 177 142 172Z"/>`,
   chew: `<path ${MOUTH_FILL} d="M141 160 Q150 158 159 160 Q158 170 150 170 Q142 170 141 160Z"/>`,
-  o: `<ellipse cx="150" cy="166" rx="8" ry="9" ${MOUTH_FILL}/>`,
+  o: `<ellipse cx="150" cy="166" rx="5.5" ry="7.5" fill="#1E1412"/>`,
   wavy: `<path class="ln" d="M135 165 q3.75 -5 7.5 0 t7.5 0 t7.5 0 t7.5 0"/>`,
   smirk: `<path class="ln" d="M138 162 Q153 169 165 154"/>`,
 };
@@ -382,16 +382,16 @@ export class PetCharacter {
         <g clip-path="url(#${p}-clip${side})">
           <g data-q="iris${side}">
             <g data-q="irisN${side}">
-              <circle r="25" fill="url(#${p}-iris)"/>
-              <circle r="22" fill="none" stroke="#9FD3EA" stroke-opacity=".07" stroke-width="4" stroke-dasharray="1 2.6"/>
-              <circle r="24.2" fill="none" stroke="#0A2E42" stroke-width="1.6"/>
-              <circle r="19" fill="#0B0B0D"/>
-              <circle r="19" fill="url(#${p}-pupil)"/>
-              <circle cx="-7.5" cy="-10" r="6.2" fill="#fff"/>
+              <circle r="23" fill="url(#${p}-iris)"/>
+              <circle r="20.8" fill="none" stroke="#9FD3EA" stroke-opacity=".08" stroke-width="3" stroke-dasharray="1 2.4"/>
+              <circle r="22.3" fill="none" stroke="#0A2E42" stroke-width="1.4"/>
+              <circle r="18.5" fill="#0B0B0D"/>
+              <circle r="18.5" fill="url(#${p}-pupil)"/>
+              <circle cx="-4.5" cy="-10" r="5" fill="#fff"/>
             </g>
             <g data-q="irisS${side}" style="display:none">
-              <circle r="17" fill="#0B0B0D" stroke="#164A66" stroke-width="1.6"/>
-              <circle cx="-6" cy="-7" r="2.6" fill="#fff" opacity=".55"/>
+              <circle r="14" fill="#0B0B0D" stroke="#164A66" stroke-width="1.4"/>
+              <circle cx="-5" cy="-6" r="2.2" fill="#fff" opacity=".5"/>
             </g>
             <g data-q="irisH${side}" style="display:none">
               <path d="${HEART}" transform="scale(1.45)" fill="#E84A72" stroke="${OUTLINE}" stroke-width="2"/>
@@ -401,7 +401,7 @@ export class PetCharacter {
           <path data-q="lid${side}" style="fill:var(--mask);fill:color-mix(in srgb, var(--mask) 78%, var(--fur))"/>
           <path data-q="lidE${side}" class="ln" style="stroke-width:4.5"/>
         </g>
-        <circle cx="${cx}" cy="${cy}" r="${EYE_R_SIZE}" fill="none" stroke="${OUTLINE}" stroke-width="5"/>
+        <circle cx="${cx}" cy="${cy}" r="${EYE_R_SIZE}" fill="none" stroke="#141010" stroke-width="5.5"/>
       </g>
       <path data-q="arc${side}" class="ln" style="stroke-width:6.5;display:none"/>`;
 
@@ -451,8 +451,7 @@ export class PetCharacter {
     </g>
     <path d="${BODY}" fill="url(#${p}-fur)"/>
     <g clip-path="url(#${p}-body)">
-      <ellipse cx="150" cy="226" rx="106" ry="62" style="fill:var(--belly)"/>
-      <ellipse cx="150" cy="150" rx="38" ry="25" style="fill:var(--belly)" opacity=".8"/>
+      <ellipse cx="${BELLY.cx}" cy="${BELLY.cy}" rx="${BELLY.rx}" ry="${BELLY.ry}" style="fill:var(--belly)"/>
       <ellipse cx="108" cy="86" rx="52" ry="22" transform="rotate(-22 108 86)" fill="#fff" opacity=".13"/>
       <g data-q="galaxy" class="pet-galaxy">
         <circle cx="70" cy="120" r="3" fill="#fff"/><circle cx="236" cy="112" r="2.5" fill="#fff"/>
@@ -469,14 +468,13 @@ export class PetCharacter {
       <ellipse cx="${MASK_L.cx}" cy="${MASK_L.cy}" rx="${MASK_L.rx}" ry="${MASK_L.ry}" transform="rotate(${MASK_L.rot} ${MASK_L.cx} ${MASK_L.cy})"/>
       <ellipse cx="${MASK_L.cx}" cy="${MASK_L.cy}" rx="${MASK_L.rx}" ry="${MASK_L.ry}" transform="${MIRROR} rotate(${MASK_L.rot} ${MASK_L.cx} ${MASK_L.cy})"/>
     </g>
+    <g clip-path="url(#${p}-body)"><path d="${MUZZLE}" style="fill:var(--belly);fill:color-mix(in srgb, var(--belly) 80%, var(--fur))"/><ellipse cx="${BELLY.cx}" cy="${BELLY.cy}" rx="${BELLY.rx}" ry="${BELLY.ry}" style="fill:var(--belly)"/></g>
     <g data-q="blush" fill="#F29C9C" opacity=".6" style="display:none">
       <ellipse cx="80" cy="178" rx="14" ry="7"/><ellipse cx="220" cy="178" rx="14" ry="7"/>
     </g>
     ${eye('L', EYE_L.cx, EYE_L.cy)}
     ${eye('R', EYE_R.cx, EYE_R.cy)}
     <g data-q="brows"><path data-q="browL" class="ln" style="stroke-width:5.5"/><path data-q="browR" class="ln" style="stroke-width:5.5" transform="${MIRROR}"/></g>
-    <path d="${NOSE}" fill="#101010" stroke="#101010" stroke-width="2" stroke-linejoin="round"/>
-    <ellipse cx="147" cy="144.5" rx="2.6" ry="1.4" fill="#fff" opacity=".85"/>
     <g data-q="mouth"></g>
     <g data-q="foam" class="pet-foam"></g>
     <g data-q="accNeck"></g>
@@ -531,7 +529,7 @@ export class PetCharacter {
       arc.setAttribute(
         'd',
         f.eyes === 'arcUp'
-          ? `M${cx - 21} ${cy + 13} C${cx - 21} ${cy - 21} ${cx + 21} ${cy - 21} ${cx + 21} ${cy + 13}`
+          ? `M${cx - 19} ${cy + 12} C${cx - 19} ${cy - 19} ${cx + 19} ${cy - 19} ${cx + 19} ${cy + 12}`
           : `M${cx - 18} ${cy - 2} Q${cx} ${cy + 13} ${cx + 18} ${cy - 2}`,
       );
       this.q['irisN' + s].style.display = f.iris === 'normal' ? '' : 'none';
@@ -565,7 +563,8 @@ export class PetCharacter {
     const irisScale = 1;
     for (const s of ['L', 'R'] as const) {
       const { cx, cy } = s === 'L' ? EYE_L : EYE_R;
-      this.q['iris' + s].setAttribute('transform', `translate(${cx + gx} ${cy + gy}) scale(${irisScale})`);
+      const conv = s === 'L' ? IRIS_IN : -IRIS_IN;
+      this.q['iris' + s].setAttribute('transform', `translate(${cx + gx + conv} ${cy + gy}) scale(${irisScale})`);
       const [inner, outer] = s === 'L' ? f.lidL : f.lidR;
       const fi = inner + (1 - inner) * b;
       const fo = outer + (1 - outer) * b;

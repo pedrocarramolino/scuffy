@@ -82,7 +82,7 @@ const SVG: Record<string, { slot: Slot; svg: string }> = {
   'face-gafas': {
     slot: 'face',
     svg: `<g fill="rgba(255,255,255,.10)" stroke="#2A2A2A" stroke-width="6">
-      <circle cx="115" cy="128" r="38.5"/><circle cx="185" cy="128" r="38.5"/></g>
+      <circle cx="115" cy="128" r="36.5"/><circle cx="185" cy="128" r="36.5"/></g>
       <path d="M147 118 Q150 112 153 118 M77 120 L48 110 M223 120 L252 110" stroke="#2A2A2A" stroke-width="5" fill="none" stroke-linecap="round"/>`,
   },
   'face-bigote': {
@@ -98,7 +98,7 @@ const SVG: Record<string, { slot: Slot; svg: string }> = {
   },
   'face-monoculo': {
     slot: 'face',
-    svg: `<circle cx="185" cy="128" r="38.5" fill="rgba(255,255,255,.14)" stroke="#D4A63A" stroke-width="6"/>
+    svg: `<circle cx="185" cy="128" r="36.5" fill="rgba(255,255,255,.14)" stroke="#D4A63A" stroke-width="6"/>
       <path d="M221 144 Q242 184 214 220" stroke="#D4A63A" stroke-width="3" stroke-dasharray="4 4" fill="none"/>`,
   },
   'neck-pajarita': {

@@ -1,9 +1,9 @@
 // Utilidades de dibujo compartidas por los minijuegos.
-import { BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, EYE_R_SIZE, MASK_L, NOSE, TAIL } from '../pet/paths';
+import { BELLY, BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, EYE_R_SIZE, IRIS_IN, IRIS_R, MASK_L, MUZZLE, PUPIL_R, TAIL } from '../pet/paths';
 import { IRIS, IRIS_BOTTOM, IRIS_TOP, OUTLINE, type SkinColors } from '../pet/skins';
 
 const paths = typeof Path2D !== 'undefined'
-  ? { body: new Path2D(BODY), earOut: new Path2D(EAR_OUT), earIn: new Path2D(EAR_IN), tail: new Path2D(TAIL), nose: new Path2D(NOSE) }
+  ? { body: new Path2D(BODY), earOut: new Path2D(EAR_OUT), earIn: new Path2D(EAR_IN), tail: new Path2D(TAIL), muzzle: new Path2D(MUZZLE) }
   : null;
 
 export const C = {
@@ -74,8 +74,9 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.clip(paths.body);
   g.fillStyle = skin.belly;
   g.beginPath();
-  g.ellipse(150, 226, 106, 62, 0, 0, Math.PI * 2);
+  g.ellipse(BELLY.cx, BELLY.cy, BELLY.rx, BELLY.ry, 0, 0, Math.PI * 2);
   g.fill();
+
   g.restore();
   g.stroke(paths.body);
   // antifaz
@@ -84,12 +85,25 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.ellipse(MASK_L.cx, MASK_L.cy, MASK_L.rx, MASK_L.ry, (MASK_L.rot * Math.PI) / 180, 0, Math.PI * 2);
   g.ellipse(300 - MASK_L.cx, MASK_L.cy, MASK_L.rx, MASK_L.ry, (-MASK_L.rot * Math.PI) / 180, 0, Math.PI * 2);
   g.fill();
+  // morro claro por encima del antifaz
+  g.fillStyle = skin.fur;
+  g.fill(paths.muzzle);
+  g.globalAlpha = 0.8;
+  g.fillStyle = skin.belly;
+  g.fill(paths.muzzle);
+  g.globalAlpha = 1;
+  g.save();
+  g.clip(paths.body);
+  g.beginPath();
+  g.ellipse(BELLY.cx, BELLY.cy, BELLY.rx, BELLY.ry, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
   // ojos
   for (const e of [EYE_L, EYE_R]) {
     if (face === 'closed' || face === 'happy') {
       g.lineWidth = 7;
       g.beginPath();
-      if (face === 'happy') { g.moveTo(e.cx - 18, e.cy + 7); g.quadraticCurveTo(e.cx, e.cy - 15, e.cx + 18, e.cy + 7); }
+      if (face === 'happy') { g.moveTo(e.cx - 19, e.cy + 12); g.bezierCurveTo(e.cx - 19, e.cy - 19, e.cx + 19, e.cy - 19, e.cx + 19, e.cy + 12); }
       else { g.moveTo(e.cx - 18, e.cy - 2); g.quadraticCurveTo(e.cx, e.cy + 13, e.cx + 18, e.cy - 2); }
       g.stroke();
       continue;
@@ -97,28 +111,27 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
     const big = face === 'surprised';
     g.fillStyle = '#fff';
     g.beginPath(); g.arc(e.cx, e.cy, EYE_R_SIZE, 0, Math.PI * 2); g.fill();
-    g.lineWidth = 5; g.stroke();
+    g.lineWidth = 5.5; g.stroke();
     const dy = face === 'sad' ? 4 : 0;
-    const ir = big ? 17 : 25;
+    const ir = big ? 14 : IRIS_R;
+    const ix = e.cx + (e === EYE_L ? IRIS_IN : -IRIS_IN);
     const grd = g.createLinearGradient(0, e.cy + dy - ir, 0, e.cy + dy + ir);
     grd.addColorStop(0, IRIS_TOP);
     grd.addColorStop(0.45, IRIS);
     grd.addColorStop(1, IRIS_BOTTOM);
     g.fillStyle = grd;
-    g.beginPath(); g.arc(e.cx, e.cy + dy, ir, 0, Math.PI * 2); g.fill();
+    if (!big) { g.beginPath(); g.arc(ix, e.cy + dy, ir, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = '#0B0B0D';
-    g.beginPath(); g.arc(e.cx, e.cy + dy, big ? 12 : 19, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(ix, e.cy + dy, big ? 14 : PUPIL_R, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff';
-    g.beginPath(); g.arc(e.cx - 7.5, e.cy - 10 + dy, big ? 4.5 : 6.2, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(ix - (big ? 5 : 4.5), e.cy + dy - (big ? 6 : 10), big ? 2.2 : 5, 0, Math.PI * 2); g.fill();
   }
-  // nariz y boca
-  g.fillStyle = '#101010';
-  g.fill(paths.nose);
-  g.lineWidth = 5;
+  // boca (sin nariz, como en el dibujo de referencia)
+  g.lineWidth = 4.2;
   g.beginPath();
-  if (face === 'sad') { g.moveTo(139, 168); g.quadraticCurveTo(150, 158, 161, 168); g.stroke(); }
-  else if (face === 'surprised') { g.fillStyle = '#5B2A24'; g.ellipse(150, 166, 8, 9, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
-  else { g.moveTo(139, 160); g.quadraticCurveTo(150, 169, 161, 160); g.stroke(); }
+  if (face === 'sad') { g.moveTo(143, 168); g.bezierCurveTo(144, 163.5, 156, 163.5, 157, 168); g.stroke(); }
+  else if (face === 'surprised') { g.fillStyle = '#1E1412'; g.ellipse(150, 166, 5.5, 7.5, 0, 0, Math.PI * 2); g.fill(); }
+  else { g.moveTo(138.5, 160); g.bezierCurveTo(139.5, 166.5, 144.5, 169.5, 150, 169.5); g.bezierCurveTo(155.5, 169.5, 160.5, 166.5, 161.5, 160); g.stroke(); }
   g.restore();
 }
 

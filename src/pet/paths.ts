@@ -10,8 +10,15 @@ export const TAIL =
 export const TAIL_STRIPES = ['M262 202 L262 246', 'M270 194 L300 222', 'M274 176 L310 176'];
 export const EYE_L = { cx: 115, cy: 128 };
 export const EYE_R = { cx: 185, cy: 128 };
-export const EYE_R_SIZE = 34;
+export const EYE_R_SIZE = 32;
 export const MASK_L = { cx: 107, cy: 132, rx: 51, ry: 35, rot: -10 };
-export const NOSE = 'M143 143 Q150 140 157 143 Q154 151 150 152 Q146 151 143 143 Z';
+// Los iris miran un poco hacia dentro, como en el dibujo de referencia.
+export const IRIS_IN = 5.5;
+export const IRIS_R = 23;
+export const PUPIL_R = 18.5;
+// Morro claro bajo los ojos, que se funde con la barriga.
+export const MUZZLE = 'M150 141 C158 141 163 145 166 151 C171 160 180 164 191 172 L191 205 L109 205 L109 172 C120 164 129 160 134 151 C137 145 142 141 150 141 Z';
+// Barriga clara (elipse) que se dibuja también por encima del morro.
+export const BELLY = { cx: 150, cy: 226, rx: 106, ry: 56 };
 export const MIRROR = 'matrix(-1 0 0 1 300 0)';
 export const VIEWBOX = '0 -36 320 300';

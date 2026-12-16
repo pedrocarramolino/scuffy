@@ -14,13 +14,13 @@
   <!-- ojos -->
   <circle cx="404" cy="522" r="58" fill="#FFFFFF"/>
   <circle cx="620" cy="522" r="58" fill="#FFFFFF"/>
-  <circle cx="406" cy="524" r="42" fill="url(#ir)"/>
-  <circle cx="622" cy="524" r="42" fill="url(#ir)"/>
-  <circle cx="406" cy="524" r="31" fill="#0B0B0D"/>
-  <circle cx="622" cy="524" r="31" fill="#0B0B0D"/>
-  <circle cx="394" cy="507" r="10" fill="#FFFFFF"/>
-  <circle cx="610" cy="507" r="10" fill="#FFFFFF"/>
-  <!-- nariz -->
-  <path d="M492 600 Q512 592 532 600 Q526 620 512 622 Q498 620 492 600 Z" fill="#1A1412"/>
+  <circle cx="416" cy="524" r="42" fill="url(#ir)"/>
+  <circle cx="608" cy="524" r="42" fill="url(#ir)"/>
+  <circle cx="416" cy="524" r="33" fill="#0B0B0D"/>
+  <circle cx="608" cy="524" r="33" fill="#0B0B0D"/>
+  <circle cx="406" cy="503" r="10" fill="#FFFFFF"/>
+  <circle cx="598" cy="503" r="10" fill="#FFFFFF"/>
+  <!-- sonrisa -->
+  <path d="M484 612 C487 634 499 642 512 642 C525 642 537 634 540 612" fill="none" stroke="#141010" stroke-width="12" stroke-linecap="round"/>
   </g>
 </svg>
