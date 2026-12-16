@@ -45,6 +45,10 @@ store.tick();
 const app = document.getElementById('app')!;
 app.innerHTML = '';
 
+const ROOM_TINT: Record<RoomId, string> = { kitchen: '#F2F8EC', bath: '#EEF7FB', bedroom: '#F4F1FB', games: '#FFF8E6', shop: '#FDF2F6' };
+const themeMeta = document.querySelector('meta[name="theme-color"]');
+document.body.append(h('div', { class: 'top-safe', 'aria-hidden': 'true' }));
+
 // ---------------- Cabecera ----------------
 const nameEl = h('div', { class: 'brand' });
 const levelEl = h('div', { class: 'level' });
@@ -57,7 +61,7 @@ const RING = 2 * Math.PI * 19;
 for (const n of NEEDS) {
   const bar = h('div', {
     class: 'ring', role: 'meter', 'aria-label': n.label, 'aria-valuemin': '0', 'aria-valuemax': '100', style: `--c:${n.color}`,
-    html: `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="ring-track"/><circle cx="22" cy="22" r="19" class="ring-fill" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="0"/></svg><span class="ring-icon">${n.icon}</span>`,
+    html: `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="ring-track"/><circle cx="22" cy="22" r="19" class="ring-fill" transform="rotate(-90 22 22)" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="0"/></svg><span class="ring-icon">${n.icon}</span>`,
   });
   barEls[n.key] = bar;
   bars.append(h('div', { class: 'need', title: n.label }, bar));
@@ -674,6 +678,12 @@ function refresh() {
 function renderRoomChrome() {
   roomTitle.textContent = ROOMS[room].name;
   app.dataset.room = ROOMS[room].id;
+  // Color sólido de la parte de arriba: Safari lo usa para su barra en vez de difuminar el contenido.
+  const tint = ROOM_TINT[ROOMS[room].id];
+  document.documentElement.style.backgroundColor = tint;
+  document.body.style.backgroundColor = tint;
+  themeMeta?.setAttribute('content', tint);
+  document.documentElement.style.setProperty('--top', tint);
   dockBtns.forEach((b, i) => {
     b.classList.toggle('on', i === room);
     b.setAttribute('aria-current', i === room ? 'page' : 'false');
