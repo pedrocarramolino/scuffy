@@ -103,7 +103,8 @@ export default (): MiniGame => {
         g.restore();
       }
       if (fb) txt(g, fb.text, LANES[fb.lane], HIT_Y - 70, 20, '#fff');
-      drawScuffy(g, 180, 140, 70, c.skin, combo > 5 ? 'happy' : 'normal', { squash: 1 + Math.sin(c.time * Math.PI * 2 * bpm / 60) * 0.05 });
+      const nx = notes.find((n) => !n.hit && !n.missed);
+      drawScuffy(g, 180, 140, 70, c.skin, combo > 5 ? 'happy' : 'normal', { look: nx ? { x: LANES[nx.lane], y: 400 } : null, squash: 1 + Math.sin(c.time * Math.PI * 2 * bpm / 60) * 0.05 });
       if (combo > 2) txt(g, `Combo ×${combo}`, 180, 40, 18, '#FFD95A');
       txt(g, 'A · S · D', 180, 610, 14, '#B6A8E6', 'center', 700);
     },

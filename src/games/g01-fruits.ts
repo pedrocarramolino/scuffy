@@ -75,7 +75,8 @@ export default (): MiniGame => {
           g.fill();
         }
       }
-      drawScuffy(g, px, 604, 96, c.skin, hurt > 0 ? 'sad' : 'happy', { squash });
+      const tgt = items.filter((it) => !it.rock).sort((a, b) => b.y - a.y)[0];
+      drawScuffy(g, px, 604, 96, c.skin, hurt > 0 ? 'sad' : 'happy', { squash, look: tgt ?? null });
     },
     input() {},
   };

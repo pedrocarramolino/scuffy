@@ -109,7 +109,7 @@ export default (): MiniGame => {
           g.fill();
         }
       });
-      drawScuffy(g, 300, 300, 70, c.skin, shake > 0 ? 'sad' : 'happy');
+      drawScuffy(g, 300, 300, 70, c.skin, shake > 0 ? 'sad' : 'happy', { look: drag ? { x: drag.x, y: drag.y } : null });
       // bol
       g.beginPath();
       g.ellipse(BOWL.x, BOWL.y, 90, 22, 0, 0, Math.PI * 2);

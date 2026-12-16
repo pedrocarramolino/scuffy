@@ -85,7 +85,7 @@ export default (): MiniGame => {
       g.lineWidth = 3.5;
       g.strokeStyle = '#291D19';
       g.stroke();
-      drawScuffy(g, 150, 176, 70, c.skin, state === 'idle' ? 'normal' : 'surprised');
+      drawScuffy(g, 150, 176, 70, c.skin, state === 'idle' ? 'normal' : 'surprised', { look: { x: HX, y: hookY + 40 } });
       // caña
       g.beginPath();
       g.moveTo(170, 150);

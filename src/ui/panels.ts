@@ -214,7 +214,7 @@ export function openWardrobe(onChange?: () => void) {
 
 // ---------------- Sala de juegos ----------------
 export function openGameRoom(onPlay: (g: GameMeta) => void) {
-  const sheet = new Sheet('Sala de juegos', { className: 'tall', icon: ICON.games, accent: '#CDEBD6', subtitle: `${GAMES.length} minijuegos para ganar monedas` });
+  const sheet = new Sheet('Minijuegos', { className: 'tall', icon: ICON.games, accent: '#CDEBD6', subtitle: `${GAMES.length} minijuegos para ganar monedas` });
   let filter: Tier | 'all' = 'all';
   const filters = h('div', { class: 'seg' });
   const list = h('div', { class: 'game-list' });

@@ -68,9 +68,11 @@ export interface Stats {
   trumpet: number;
   ball: number;
   reads: number;
+  baskets: number;
+  goals: number;
 }
 
-export const EMPTY_STATS: Stats = { fed: 0, baths: 0, petted: 0, tickles: 0, games: 0, coinsEarned: 0, sleeps: 0, trumpet: 0, ball: 0, reads: 0 };
+export const EMPTY_STATS: Stats = { fed: 0, baths: 0, petted: 0, tickles: 0, games: 0, coinsEarned: 0, sleeps: 0, trumpet: 0, ball: 0, reads: 0, baskets: 0, goals: 0 };
 
 /** Puntos por hora. */
 export const DECAY = { hunger: 6, hygiene: 4, fun: 7, energy: 5 };

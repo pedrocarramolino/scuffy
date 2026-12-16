@@ -27,15 +27,34 @@ export type PetFace = 'normal' | 'happy' | 'sad' | 'surprised' | 'closed';
  * Dibuja a Scuffy en Canvas con la misma geometría que el SVG.
  * (x, y) = centro de la base; w = ancho del cuerpo en px.
  */
-export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w: number, skin: SkinColors, face: PetFace = 'normal', opts: { flip?: boolean; rot?: number; squash?: number } = {}) {
+export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w: number, skin: SkinColors, face: PetFace = 'normal', opts: { flip?: boolean; rot?: number; squash?: number; look?: { x: number; y: number } | null; still?: boolean } = {}) {
   if (!paths) return;
   const s = w / 260;
+  // Vida propia: respira, parpadea y mira (a lo que le digas o a su alrededor).
+  const now = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+  const seed = (x * 0.013 + w * 0.07) % 7;
+  const alive = !opts.still && !reducedMotion();
+  const blinking = alive && face !== 'closed' && ((now + seed) % 3.9) < 0.13;
+  const base = g.getTransform();
   g.save();
   g.translate(x, y);
   if (opts.rot) g.rotate(opts.rot);
-  const sq = opts.squash ?? 1;
+  const sq = (opts.squash ?? 1) * (alive && opts.squash === undefined ? 1 + Math.sin(now * 2.4 + seed) * 0.022 : 1);
   g.scale((opts.flip ? -s : s) / Math.sqrt(sq), s * sq);
   g.translate(-150, -250);
+  // Mirada: el punto a mirar pasa a coordenadas del personaje.
+  let gaze = { x: 0, y: 0 };
+  const cur = opts.look && typeof (base as DOMMatrix | undefined)?.transformPoint === 'function' && typeof DOMPoint !== 'undefined' ? g.getTransform() : null;
+  if (opts.look && cur) {
+    const dev = base.transformPoint(new DOMPoint(opts.look.x, opts.look.y));
+    const p = cur.inverse().transformPoint(dev);
+    const dx = p.x - 150, dy = p.y - 128;
+    const d = Math.hypot(dx, dy) || 1;
+    const k = Math.min(1, d / 120);
+    gaze = { x: (dx / d) * 7 * k, y: (dy / d) * 6 * k };
+  } else if (alive) {
+    gaze = { x: Math.sin(now * 0.7 + seed) * 3, y: Math.sin(now * 0.43 + seed * 2) * 1.5 };
+  }
   g.lineJoin = 'round';
   g.lineCap = 'round';
   g.strokeStyle = OUTLINE;
@@ -100,6 +119,13 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
   g.restore();
   // ojos
   for (const e of [EYE_L, EYE_R]) {
+    if (blinking && face !== 'surprised') {
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(e.cx - 20, e.cy + 2); g.quadraticCurveTo(e.cx, e.cy + 7, e.cx + 20, e.cy + 2);
+      g.stroke();
+      continue;
+    }
     if (face === 'closed') {
       g.lineWidth = 7;
       g.beginPath();
@@ -113,25 +139,42 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
     g.lineWidth = 5.5; g.stroke();
     const dy = face === 'sad' ? 4 : 0;
     const ir = big ? 14 : IRIS_R;
-    const ix = e.cx + (e === EYE_L ? IRIS_IN : -IRIS_IN);
-    const grd = g.createLinearGradient(0, e.cy + dy - ir, 0, e.cy + dy + ir);
+    const ix = e.cx + (e === EYE_L ? IRIS_IN : -IRIS_IN) * (opts.look ? 0.4 : 1) + gaze.x;
+    const iy0 = e.cy + gaze.y;
+    const grd = g.createLinearGradient(0, iy0 + dy - ir, 0, iy0 + dy + ir);
     grd.addColorStop(0, IRIS_TOP);
     grd.addColorStop(0.45, IRIS);
     grd.addColorStop(1, IRIS_BOTTOM);
     g.fillStyle = grd;
-    if (!big) { g.beginPath(); g.arc(ix, e.cy + dy, ir, 0, Math.PI * 2); g.fill(); }
+    g.save();
+    g.beginPath(); g.arc(e.cx, e.cy, EYE_R_SIZE - 2.5, 0, Math.PI * 2); g.clip();
+    if (!big) { g.beginPath(); g.arc(ix, iy0 + dy, ir, 0, Math.PI * 2); g.fill(); }
     g.fillStyle = '#0B0B0D';
-    g.beginPath(); g.arc(ix, e.cy + dy, big ? 14 : PUPIL_R, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(ix, iy0 + dy, big ? 14 : PUPIL_R, 0, Math.PI * 2); g.fill();
+    g.restore();
     g.fillStyle = '#fff';
-    g.beginPath(); g.arc(ix - (big ? 5 : 4.5), e.cy + dy - (big ? 6 : 10), big ? 2.2 : 5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(ix - (big ? 5 : 4.5), iy0 + dy - (big ? 6 : 10), big ? 2.2 : 5, 0, Math.PI * 2); g.fill();
+    if (!big) { g.beginPath(); g.arc(ix + 6, iy0 + dy + 7, 2.2, 0, Math.PI * 2); g.fill(); }
   }
   // boca (sin nariz, como en el dibujo de referencia)
   g.lineWidth = 4.2;
   g.beginPath();
   if (face === 'sad') { g.moveTo(143, 168); g.bezierCurveTo(144, 163.5, 156, 163.5, 157, 168); g.stroke(); }
   else if (face === 'surprised') { g.fillStyle = '#1E1412'; g.ellipse(150, 166, 5.5, 7.5, 0, 0, Math.PI * 2); g.fill(); }
+  else if (face === 'happy') {
+    // sonrisa abierta con lengüita
+    g.moveTo(137, 158); g.bezierCurveTo(138, 172, 162, 172, 163, 158); g.closePath();
+    g.fillStyle = '#5A2320'; g.fill(); g.stroke();
+    g.save(); g.clip();
+    g.fillStyle = '#E8737A'; g.beginPath(); g.ellipse(150, 170, 9, 6, 0, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
   else { g.moveTo(138.5, 160); g.bezierCurveTo(139.5, 166.5, 144.5, 169.5, 150, 169.5); g.bezierCurveTo(155.5, 169.5, 160.5, 166.5, 161.5, 160); g.stroke(); }
   g.restore();
+}
+
+function reducedMotion() {
+  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -259,4 +302,75 @@ export function keyDir(keys: Set<string>) {
   if (keys.has('ArrowUp') || keys.has('w')) y -= 1;
   if (keys.has('ArrowDown') || keys.has('s')) y += 1;
   return { x, y };
+}
+
+/** Chispas y confeti: pequeño sistema de partículas compartido. */
+export class Particles {
+  private ps: { x: number; y: number; vx: number; vy: number; t: number; life: number; c: string; r: number }[] = [];
+  private texts: { x: number; y: number; t: number; s: string; c: string }[] = [];
+  burst(x: number, y: number, color: string | string[], n = 12, speed = 260) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.8);
+      const c = Array.isArray(color) ? color[i % color.length] : color;
+      this.ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, t: 0, life: 0.5 + Math.random() * 0.4, c, r: 2.5 + Math.random() * 3 });
+    }
+  }
+  pop(x: number, y: number, s: string, c: string = C.ink) {
+    this.texts.push({ x, y, t: 0, s, c });
+  }
+  update(dt: number) {
+    for (const p of this.ps) { p.t += dt; p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    this.ps = this.ps.filter((p) => p.t < p.life);
+    for (const t of this.texts) t.t += dt;
+    this.texts = this.texts.filter((t) => t.t < 0.9);
+  }
+  render(g: CanvasRenderingContext2D) {
+    for (const p of this.ps) {
+      g.globalAlpha = 1 - p.t / p.life;
+      g.fillStyle = p.c;
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    for (const t of this.texts) {
+      g.globalAlpha = Math.min(1, 2 * (1 - t.t / 0.9));
+      txt(g, t.s, t.x, t.y - t.t * 50, 22, t.c);
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+/** Punto de la boca de Scuffy dibujado con drawScuffy(x, y, w). */
+export const mouthOf = (x: number, y: number, w: number) => ({ x, y: y - 85 * (w / 260) });
+
+/** Pelota de fútbol / baloncesto / bolos. */
+export function drawBall(g: CanvasRenderingContext2D, kind: 'soccer' | 'basket' | 'bowl' | 'beach', x: number, y: number, r: number, rot = 0) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(rot);
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+  g.fillStyle = kind === 'basket' ? '#F08A24' : kind === 'bowl' ? '#3B5BA9' : '#fff';
+  g.fill();
+  g.save(); g.clip();
+  g.lineWidth = Math.max(1.5, r * 0.1); g.strokeStyle = C.outline;
+  if (kind === 'basket') {
+    g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.moveTo(0, -r); g.lineTo(0, r); g.stroke();
+    g.beginPath(); g.arc(-r * 1.25, 0, r * 0.9, -1, 1); g.arc(r * 1.25, 0, r * 0.9, Math.PI - 1, Math.PI + 1); g.stroke();
+  } else if (kind === 'soccer') {
+    g.fillStyle = C.outline;
+    const pent = (cx: number, cy: number, s: number) => { g.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5; g.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s); } g.closePath(); g.fill(); };
+    pent(0, 0, r * 0.36);
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5; pent(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95, r * 0.3); }
+  } else if (kind === 'bowl') {
+    g.fillStyle = '#1E2E5C';
+    for (const [dx, dy] of [[-0.25, -0.35], [0.1, -0.42], [-0.05, -0.1]]) { g.beginPath(); g.arc(dx * r, dy * r, r * 0.12, 0, 7); g.fill(); }
+  } else {
+    const cols = ['#E85A4F', '#FFD95A', '#6EC1F0'];
+    for (let i = 0; i < 3; i++) { g.fillStyle = cols[i]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, i * 2.09, i * 2.09 + 1.05); g.fill(); }
+  }
+  g.restore();
+  g.fillStyle = 'rgba(255,255,255,.45)';
+  g.beginPath(); g.ellipse(-r * 0.35, -r * 0.4, r * 0.28, r * 0.17, -0.6, 0, 7); g.fill();
+  g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2);
+  g.lineWidth = Math.max(2, r * 0.14); g.strokeStyle = C.outline; g.stroke();
+  g.restore();
 }

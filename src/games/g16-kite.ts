@@ -89,7 +89,7 @@ export default (): MiniGame => {
         circle(g, t.x, t.gapY - 30, 36, '#4E9A3F');
       }
       // hilo y Scuffy abajo
-      drawScuffy(g, 50, 622, 56, c.skin, 'happy');
+      drawScuffy(g, 50, 622, 56, c.skin, 'happy', { look: { x: KX, y } });
       g.strokeStyle = 'rgba(41,29,25,.5)';
       g.lineWidth = 1.5;
       g.beginPath();

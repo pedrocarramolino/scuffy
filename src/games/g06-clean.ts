@@ -31,7 +31,7 @@ export default (): MiniGame => {
     },
     render(g) {
       bg(g, '#D7EEF7', '#BFE1EF');
-      drawScuffy(g, PX, PY, PW, c.skin, spots.length > 4 ? 'sad' : 'normal');
+      drawScuffy(g, PX, PY, PW, c.skin, spots.length > 4 ? 'sad' : spots.length === 0 ? 'happy' : 'normal', { look: c.pointer.down ? c.pointer : null });
       for (const s of spots) {
         g.save();
         g.globalAlpha = 0.25 + 0.6 * s.dirt;

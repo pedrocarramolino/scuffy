@@ -101,7 +101,8 @@ export default (): MiniGame => {
       }
       g.save();
       if (inv > 0 && Math.floor(inv * 10) % 2 === 0) g.globalAlpha = 0.35;
-      drawScuffy(g, px, py, 56, c.skin, inv > 0 ? 'sad' : 'surprised');
+      const near = ms.reduce<M | null>((b, m) => (!b || Math.hypot(m.x - px, m.y - py) < Math.hypot(b.x - px, b.y - py) ? m : b), null);
+      drawScuffy(g, px, py, 56, c.skin, inv > 0 ? 'sad' : 'surprised', { look: near });
       g.restore();
       txt(g, `${Math.floor(c.time)} s · ☆ ${got}`, 180, 30, 18, '#fff');
     },

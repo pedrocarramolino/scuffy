@@ -102,7 +102,7 @@ export default (): MiniGame => {
       g.moveTo(hoopX - 34, hoopY);
       g.lineTo(hoopX + 34, hoopY);
       g.stroke();
-      drawScuffy(g, 80, 600, 80, c.skin, popup > 0 ? 'happy' : 'normal');
+      drawScuffy(g, 80, 600, 80, c.skin, popup > 0 ? 'happy' : 'normal', { look: { x: bx, y: by } });
       if (aiming) {
         const ax = (REST.x - aim.x) * 5.5, ay = (REST.y - aim.y) * 5.5;
         g.fillStyle = 'rgba(41,29,25,.35)';

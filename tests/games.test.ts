@@ -81,7 +81,7 @@ export async function simulate(id: string, seconds = 360, seed = 1) {
 }
 
 describe('minijuegos', () => {
-  it('hay 27 minijuegos', () => expect(GAMES.length).toBe(27));
+  it('hay 33 minijuegos', () => expect(GAMES.length).toBe(33));
   for (const meta of GAMES) {
     it(`${meta.name} se juega y termina`, async () => {
       const r = await simulate(meta.id);
