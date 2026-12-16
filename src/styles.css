@@ -795,3 +795,33 @@ body { background: #F2F8EC; }
 .levelup-badge { width: 104px; height: 104px; border: 0; font-family: var(--display); font-weight: 600; color: #fff; background: radial-gradient(circle at 35% 30%, #B18BF0, #7A4FD0); box-shadow: 0 10px 26px rgba(122,79,208,.35), inset 0 -4px 0 rgba(0,0,0,.12); }
 body:has(.sheet-root) .toasts { top: calc(env(safe-area-inset-top, 0px) + 12px); }
 .levelup-badge { flex: 0 0 auto; aspect-ratio: 1; height: 104px; width: 104px; min-height: 0; }
+
+/* ===== Necesidades: anillos fluidos para cualquier móvil =====
+   El anillo es un cuadrado exacto (antes heredaba flex-basis 78px y salía 48×78,
+   lo que en Safari descolocaba los iconos). Tamaño según el ancho de pantalla. */
+.hud { --ring: clamp(40px, 12.4vw, 58px); }
+.needs { display: flex; justify-content: space-around; align-items: center; gap: 0; padding: clamp(6px, 2vw, 10px) clamp(4px, 2vw, 12px); }
+.need { flex: 0 1 auto; display: block; min-width: 0; }
+.ring { flex: none; display: block; width: var(--ring); height: var(--ring); min-width: 0; aspect-ratio: 1; padding: 0; }
+.ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.ring-icon { position: absolute; inset: 24%; display: block; line-height: 0; }
+.ring-icon svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 350px) {
+  .hud { padding-left: 10px; padding-right: 10px; }
+  .who .brand { font-size: 1.3rem; }
+  .level .age { display: none; }
+  .hud .icon-btn { width: 36px; height: 36px; padding: 7px; }
+  .pill { font-size: .95rem; padding: 4px 10px 4px 5px; }
+  .pill svg { width: 20px; height: 20px; }
+}
+.toast { max-width: min(92vw, 420px); white-space: normal; text-wrap: balance; }
+.who { flex: 1 1 auto; min-width: 0; }
+.level { min-width: 0; }
+.level .xp { flex: 0 1 52px; min-width: 22px; }
+.toasts { left: 0; right: 0; transform: none; padding: 0 12px; }
+.toast { width: max-content; }
+.patio-score { gap: 8px; font-family: var(--display); font-weight: 600; }
+.patio-score .side { display: inline-flex; align-items: baseline; gap: 5px; color: #4E3D35; font-size: .9rem; }
+.patio-score .side b { font-size: 1.2rem; color: var(--ink); min-width: .7em; text-align: center; }
+.patio-score .side:last-of-type { color: #7A4FD0; }
+.patio-score i { font-style: normal; color: #B5A69C; }

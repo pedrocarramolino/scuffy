@@ -111,13 +111,26 @@ export function openPatio(o: PatioOpts) {
   // ---------- estado ----------
   const fx = new Particles();
   const ball = { x: 0, y: 0, vx: 0, vy: 0, a: 0 };
-  const pet = { x: 0, vx: 0, hop: 0, hopV: 0, flip: false, squash: 1, face: 'normal' as PetFace, faceT: 0, wait: 0, cool: 0 };
+  const pet = {
+    x: 0, hop: 0, hopV: 0, flip: false, squash: 1, face: 'normal' as PetFace, faceT: 0, cool: 0,
+    think: 1.2, // pausa antes de ir a por la pelota (deja jugar al usuario)
+    aim: null as null | 'pass' | 'hoop' | 'goal',
+    dir: 1, // hacia dónde chutará
+    party: 0, // celebración
+    kickT: 0, // inclinación al chutar
+    fuss: 0, // saltitos de impaciencia mientras sujetas la pelota
+    onHead: 0, // la pelota se le ha quedado encima
+    stall: 0, // tiempo intentando llegar sin conseguir chutar
+  };
+  type Who = 'user' | 'pet';
+  let lastTouch: Who | null = null;
+  let you = 0, him = 0;
   let drag: { dx: number; dy: number; hist: { x: number; y: number; t: number }[] } | null = null;
   let thrown = false, scored = false, streak = 0;
   let baskets = 0, goals = 0;
   let inGoal = false, goalBack = 0;
   let swish = 0, netPush = 0;
-  let hint: { text: string; t: number } | null = { text: 'Arrastra la pelota y lánzala', t: 4 };
+  let hint: { text: string; t: number } | null = { text: 'Lánzale la pelota: ¡Scuffy juega contigo!', t: 4.5 };
   let prevY = 0;
   let t0 = performance.now();
   let raf = 0;
@@ -125,17 +138,16 @@ export function openPatio(o: PatioOpts) {
   const flowers = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random(), c: ['#F27FA7', '#FFD95A', '#fff', '#B9A7F0'][Math.floor(Math.random() * 4)] }));
   const stars = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() * 0.6, r: Math.random() * 1.4 + 0.4 }));
 
+  if (import.meta.env.DEV) (window as unknown as { __patio: unknown }).__patio = { ball, pet, get W() { return W; }, get ground() { return ground; } };
   fit();
   ball.x = W * 0.68; ball.y = ground - R;
   pet.x = W * 0.42;
 
   const updateScore = () => {
-    const parts: string[] = [];
-    if (hoopOn) parts.push(`<span>🏀 ${baskets}</span>`);
-    if (goalOn) parts.push(`<span>⚽ ${goals}</span>`);
-    if (streak > 1) parts.push(`<span class="streak">racha ×${streak}</span>`);
-    scoreEl.innerHTML = parts.join('');
-    scoreEl.hidden = !parts.length;
+    if (!hoopOn && !goalOn) { scoreEl.hidden = true; return; }
+    scoreEl.hidden = false;
+    scoreEl.innerHTML = `<span class="side">Tú <b>${you}</b></span><i>–</i><span class="side"><b>${him}</b> Scuffy</span>${streak > 1 ? `<span class="streak">×${streak}</span>` : ''}`;
+    scoreEl.setAttribute('aria-label', `Tú ${you}, Scuffy ${him}`);
   };
   updateScore();
 
@@ -157,20 +169,178 @@ export function openPatio(o: PatioOpts) {
   };
 
   const score = (what: 'basket' | 'goal') => {
-    scored = true;
-    streak++;
     const isB = what === 'basket';
-    if (isB) { baskets++; swish = 1; } else { goals++; netPush = 1; goalBack = 1.3; }
+    if (isB) swish = 1; else { netPush = 1; goalBack = 1.3; }
     const px = isB ? (hoop.x1 + hoop.x2) / 2 : goal.x + 60;
     const py = isB ? hoop.rim : goal.bar + 40;
     fx.burst(px, py, ['#FFD95A', '#E85A4F', '#6EC1F0', '#7DBB6A', '#F27FA7'], 26, 330);
-    fx.pop(px, py - 34, `${isB ? '¡Canasta!' : '¡Gol!'}${streak > 1 ? ` ×${streak}` : ''}`, streak > 2 ? '#E8A400' : INK);
-    o.sfx.coin();
-    if (streak > 2) o.sfx.trumpet();
-    pet.face = 'happy'; pet.faceT = 1.4;
-    if (pet.hop === 0) pet.hopV = 330;
-    o.onScore(what);
+    pet.aim = null;
+    if (lastTouch === 'pet') {
+      // ¡ha marcado Scuffy!
+      him++;
+      fx.pop(px, py - 34, isB ? '¡Canasta de Scuffy!' : '¡Gol de Scuffy!', '#8E5BD0');
+      o.sfx.giggle(); o.sfx.trumpet();
+      pet.party = 1.8; pet.face = 'happy'; pet.faceT = 1.8;
+      lastTouch = null;
+    } else if (lastTouch !== 'user') {
+      o.sfx.pop();
+    } else {
+      scored = true;
+      streak++;
+      if (isB) baskets++; else goals++;
+      you++;
+      fx.pop(px, py - 34, `${isB ? '¡Canasta!' : '¡Gol!'}${streak > 1 ? ` ×${streak}` : ''}`, streak > 2 ? '#E8A400' : INK);
+      o.sfx.coin();
+      if (streak > 2) o.sfx.trumpet();
+      // Scuffy lo celebra contigo
+      pet.party = 1.1; pet.face = 'happy'; pet.faceT = 1.1;
+      o.onScore(what);
+    }
+    pet.think = 1.6;
     updateScore();
+  };
+  void baskets; void goals;
+
+  // ---------- Scuffy juega ----------
+  const minX = 70;
+  const maxX = () => (goalOn ? goal.x - 60 * PS - 12 : W - 70);
+  const reach = () => 80 * PS + R; // distancia del centro de Scuffy a la pelota al chutar
+  /** Velocidad para que la pelota pase por (tx, ty) bajando, con un arco de `lift` px. */
+  const lob = (tx: number, ty: number, lift: number) => {
+    const x0 = ball.x, y0 = ball.y;
+    const apex = Math.min(y0, ty) - lift;
+    const vy = -Math.sqrt(2 * G * Math.max(1, y0 - apex));
+    const t = (-vy + Math.sqrt(Math.max(0, vy * vy - 2 * G * (y0 - ty)))) / G;
+    let vx = (tx - x0) / Math.max(0.2, t);
+    vx = Math.max(-1150, Math.min(1150, vx));
+    return { vx, vy };
+  };
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  const planAim = () => {
+    const r = Math.random();
+    if (goalOn && r < 0.34) pet.aim = 'goal';
+    else if (hoopOn && r < (goalOn ? 0.62 : 0.45)) pet.aim = 'hoop';
+    else pet.aim = 'pass';
+    pet.dir = pet.aim === 'goal' ? 1 : pet.aim === 'hoop' ? -1 : ball.x < W / 2 ? 1 : -1;
+  };
+  const kick = () => {
+    let v: { vx: number; vy: number };
+    if (pet.aim === 'hoop') {
+      v = lob((hoop.x1 + hoop.x2) / 2 + rnd(-34, 34), hoop.rim, rnd(45, 85));
+    } else if (pet.aim === 'goal') {
+      v = lob(goal.x + 20, goal.bar + rnd(-36, 70), rnd(20, 70));
+    } else {
+      // pase: te la devuelve por el aire hacia el centro
+      v = lob(rnd(W * 0.32, W * 0.62), ground - rnd(110, 170), rnd(30, 90));
+    }
+    ball.vx = v.vx; ball.vy = v.vy;
+    lastTouch = 'pet';
+    thrown = false;
+    pet.stall = 0;
+    pet.cool = 0.9; pet.think = pet.aim === 'pass' ? 2.2 : 1.4;
+    pet.kickT = 0.28; pet.squash = 0.84;
+    pet.flip = pet.dir < 0;
+    pet.face = pet.aim === 'pass' ? 'happy' : 'surprised'; pet.faceT = 0.5;
+    if (pet.aim !== 'pass') fx.pop(pet.x, ground - 150 * PS, pet.aim === 'goal' ? '¡Chut!' : '¡Tiro!', '#8E5BD0');
+    pet.aim = null;
+    o.sfx.kick();
+  };
+  const petLive = (dt: number) => {
+    pet.cool -= dt;
+    pet.kickT = Math.max(0, pet.kickT - dt);
+    pet.squash += (1 - pet.squash) * Math.min(1, dt * 10);
+    pet.hopV -= 1300 * dt;
+    pet.hop = Math.max(0, pet.hop + pet.hopV * dt);
+    const grounded = pet.hop === 0;
+    if (grounded && pet.hopV < 0) { if (pet.hopV < -200) pet.squash = 0.88; pet.hopV = 0; }
+    if (pet.faceT > 0) { pet.faceT -= dt; if (pet.faceT <= 0) pet.face = 'normal'; }
+
+    // celebración: saltos de alegría
+    if (pet.party > 0) {
+      pet.party -= dt;
+      if (grounded) { pet.hopV = 360; pet.flip = !pet.flip; }
+      return;
+    }
+    // sujetas la pelota: te mira y da saltitos de impaciencia
+    if (drag) {
+      pet.flip = ball.x < pet.x;
+      pet.fuss -= dt;
+      if (grounded && pet.fuss <= 0) { pet.hopV = 190 + Math.random() * 90; pet.fuss = 0.55 + Math.random() * 0.5; }
+      pet.think = Math.min(pet.think, 0.55);
+      return;
+    }
+    // pelota en la portería o sobre el larguero: se aparta y espera
+    if (inGoal || goalBack > 0 || (goalOn && ball.x > goal.x - R && ball.y < goal.bar)) {
+      const away = Math.min(maxX() - 70, goal.x - 300);
+      if (pet.x > away) { pet.x -= Math.min(pet.x - away, 200 * dt); if (grounded) pet.hopV = 180; }
+      pet.flip = false; pet.stall = 0;
+      return;
+    }
+    const speed = Math.hypot(ball.vx, ball.vy);
+    if (pet.face === 'normal' && speed > 500 && Math.abs(ball.x - pet.x) < 160) { pet.face = 'surprised'; pet.faceT = 0.3; }
+
+    // se le ha quedado la pelota encima: salto y cabezazo
+    if (pet.onHead > 0.3 && grounded) { pet.hopV = 430; pet.onHead = 0; pet.cool = 0; if (!pet.aim) planAim(); return; }
+    // cabezazo: la pelota cae cerca de su cabeza → salta a por ella
+    const ov = petOval();
+    const headY = ov.cy - ov.ry;
+    if (grounded && pet.cool <= 0 && ball.vy > 0 && Math.abs(ball.x - ov.cx) < 60 && ball.y < headY - 20 && ball.y > headY - 190) {
+      pet.hopV = 470; pet.cool = 0.5; pet.face = 'surprised'; pet.faceT = 0.4;
+      if (!pet.aim) planAim();
+      return;
+    }
+    if (pet.think > 0) { pet.think -= dt; pet.stall = 0; pet.flip = ball.x < pet.x; return; }
+
+    // dónde va a caer la pelota
+    let bx = ball.x;
+    if (ball.y < ground - R - 2) {
+      const h0 = ground - R - ball.y;
+      const t = (ball.vy + Math.sqrt(ball.vy * ball.vy + 2 * G * h0)) / G;
+      bx = Math.max(R, Math.min(W - R, ball.x + ball.vx * t * 0.85));
+    }
+    if (!pet.aim) planAim();
+    let spot = bx - pet.dir * reach();
+    if (spot < minX || spot > maxX()) {
+      // desde ese lado no llega: se la pasa hacia el otro lado
+      pet.aim = 'pass'; pet.dir = -pet.dir;
+      spot = bx - pet.dir * reach();
+    }
+    const reachable = spot >= minX && spot <= maxX();
+    spot = Math.max(minX, Math.min(maxX(), spot));
+    const dist = spot - pet.x;
+    // plan B: si lleva rato sin poder chutar, la empuja hacia el centro como pueda
+    pet.stall += dt;
+    if (pet.stall > 3.2 && grounded && Math.abs(ball.x - pet.x) < reach() + 60 && ball.y > ground - R - 60) {
+      pet.hopV = 300; ball.vx = (ball.x < W / 2 ? 1 : -1) * rnd(300, 420); ball.vy = -rnd(380, 520);
+      pet.flip = ball.x < pet.x; lastTouch = 'pet'; pet.cool = 0.8; pet.think = 1.2; pet.aim = null; pet.stall = 0; pet.squash = 0.85;
+      o.sfx.kick();
+      return;
+    }
+    const run = 170 + 120 * o.growth;
+    if (Math.abs(dist) > 10) {
+      // corre dando saltitos; si la pelota está en medio, la salta
+      const between = Math.sign(bx - pet.x) === Math.sign(dist) && Math.abs(bx - pet.x) < Math.abs(dist);
+      if (grounded) pet.hopV = between && Math.abs(bx - pet.x) < reach() + 30 ? 520 : 200;
+      pet.x += Math.sign(dist) * Math.min(Math.abs(dist), run * dt * (grounded ? 0.6 : 1));
+      pet.flip = dist < 0;
+    } else {
+      pet.flip = pet.dir < 0;
+      const low = ball.y > ground - R - 34 && Math.abs(ball.vy) < 380;
+      const near = Math.abs(ball.x - (pet.x + pet.dir * reach())) < 34;
+      if (grounded && pet.cool <= 0 && low && near && reachable) kick();
+      else if (grounded && pet.cool <= 0 && low && !reachable && Math.abs(ball.x - pet.x) < reach() + 30) {
+        // pegada a la pared o a la portería: un empujoncito hacia el centro
+        pet.hopV = 260; ball.vx = (ball.x < W / 2 ? 1 : -1) * rnd(260, 380); ball.vy = -380;
+        lastTouch = 'pet'; pet.cool = 0.8; pet.think = 1.2; pet.aim = null; o.sfx.kick();
+      }
+    }
+  };
+  const tapPet = () => {
+    if (pet.hop === 0) pet.hopV = 400;
+    pet.squash = 0.8; pet.face = 'happy'; pet.faceT = 0.8;
+    const ov = petOval();
+    fx.burst(ov.cx, ov.cy - ov.ry, ['#F27FA7', '#FFD95A', '#fff'], 10, 200);
+    o.sfx.giggle();
   };
 
   const step = (dt: number) => {
@@ -217,15 +387,20 @@ export function openPatio(o: PatioOpts) {
           if (Math.abs(ball.vy) > 90) o.sfx.bounce(0.4);
         }
         bouncePoint(goal.x, goal.bar, 4);
+        // sobre el larguero no se queda: rueda y cae por delante
+        if (ball.x > goal.x - 4 && Math.abs(ball.y - (goal.bar - R)) < 6 && Math.abs(ball.vy) < 90) {
+          ball.vx = Math.min(ball.vx - 600 * dt, -40);
+        }
         const was = inGoal;
         inGoal = ball.x - R * 0.5 > goal.x && ball.y - R * 0.3 > goal.bar;
         if (!was && inGoal && ball.vx > 0) score('goal');
+        if (!inGoal) goalBack = 0;
         if (inGoal) {
           if (ball.x + R > goal.right - 4) { ball.x = goal.right - 4 - R; ball.vx = -Math.abs(ball.vx) * 0.1; netPush = Math.max(netPush, 0.6); }
           if (ball.y - R < goal.bar + 4) { ball.y = goal.bar + 4 + R; ball.vy = Math.abs(ball.vy) * 0.3; }
           if (goalBack > 0) {
             goalBack -= dt;
-            if (goalBack <= 0) { ball.vx = -330; ball.vy = -420; }
+            if (goalBack <= 0) { ball.vx = -460; ball.vy = -180; lastTouch = null; }
           }
         }
       }
@@ -243,53 +418,32 @@ export function openPatio(o: PatioOpts) {
         const vn = ball.vx * nx + ball.vy * ny;
         const sp = Math.hypot(ball.vx, ball.vy);
         if (vn < 0) { ball.vx -= 1.7 * vn * nx; ball.vy -= 1.7 * vn * ny; }
-        if (sp > 240 && pet.cool <= 0) {
+        if ((sp > 240 || pet.hop > 20) && pet.cool <= 0.3) {
           pet.cool = 0.45;
           pet.squash = 0.82;
-          if (ny < -0.3) ball.vy = Math.min(ball.vy, -520 - Math.random() * 120); // cabezazo
+          if (ny < -0.3 && pet.hop > 20) {
+            // cabezazo dirigido: a canasta, a portería o de vuelta al centro
+            if (!pet.aim) planAim();
+            const v = pet.aim === 'hoop' ? lob((hoop.x1 + hoop.x2) / 2 + rnd(-40, 40), hoop.rim, rnd(30, 70))
+              : pet.aim === 'goal' ? lob(goal.x + 20, goal.bar + rnd(-30, 70), rnd(10, 50))
+              : { vx: (ball.x < W / 2 ? 1 : -1) * rnd(120, 260), vy: -520 - Math.random() * 120 };
+            ball.vx = v.vx; ball.vy = Math.min(v.vy, -260);
+            lastTouch = 'pet'; thrown = false; pet.aim = null; pet.think = 1.2;
+            fx.pop(ball.x, ball.y - 30, '¡Cabezazo!', '#8E5BD0');
+          } else if (ny < -0.3) ball.vy = Math.min(ball.vy, -420 - Math.random() * 120);
           pet.face = 'surprised'; pet.faceT = 0.5;
           o.sfx.boing();
         } else if (ny < -0.6 && Math.abs(ball.vy) < 70) {
           ball.vx += (nx >= 0 ? 1 : -1) * 110;
         }
+        if (ny < -0.3 && sp < 240) pet.onHead += dt; else pet.onHead = 0;
+      } else {
+        pet.onHead = 0;
       }
       ball.a += (ball.vx * dt) / R;
     }
 
-    // --- Scuffy vive ---
-    pet.cool -= dt;
-    pet.squash += (1 - pet.squash) * Math.min(1, dt * 10);
-    pet.hopV -= 1300 * dt;
-    pet.hop = Math.max(0, pet.hop + pet.hopV * dt);
-    if (pet.hop === 0 && pet.hopV < 0) { if (pet.hopV < -200) pet.squash = 0.88; pet.hopV = 0; }
-    if (pet.faceT > 0) { pet.faceT -= dt; if (pet.faceT <= 0) pet.face = 'normal'; }
-    const speed = Math.hypot(ball.vx, ball.vy);
-    if (pet.face === 'normal' && !drag && speed > 500 && Math.abs(ball.x - pet.x) < 160) { pet.face = 'surprised'; pet.faceT = 0.3; }
-    // si la pelota se queda quieta lejos, va a por ella dando saltitos y la empuja
-    const resting = !drag && speed < 1 && ball.y >= ground - R - 0.5 && !inGoal;
-    pet.wait = resting ? pet.wait + dt : 0;
-    const minX = hoopOn ? hoop.x2 + 50 : 90;
-    const maxX = goalOn ? goal.x - 100 : W - 100;
-    if (pet.wait > 1.6) {
-      const side = ball.x > pet.x ? 1 : -1;
-      const target = Math.max(minX, Math.min(maxX, ball.x - side * 92));
-      const dist = target - pet.x;
-      pet.flip = dist < 0;
-      if (Math.abs(dist) > 6) {
-        if (pet.hop === 0) pet.hopV = 230;
-        pet.x += Math.sign(dist) * Math.min(Math.abs(dist), 150 * dt);
-      } else if (pet.hop === 0 && Math.abs(ball.x - pet.x) < 110) {
-        // empujoncito hacia el centro del patio
-        pet.hopV = 260;
-        ball.vx = (ball.x < W / 2 ? 1 : -1) * (260 + Math.random() * 120);
-        ball.vy = -380;
-        pet.wait = 0;
-        pet.face = 'happy'; pet.faceT = 0.7;
-        o.sfx.kick();
-      } else pet.wait = 0;
-    } else {
-      pet.flip = false;
-    }
+    petLive(dt);
     if (swish > 0) swish = Math.max(0, swish - dt * 2.2);
     if (netPush > 0) netPush = Math.max(0, netPush - dt * 2.5);
     if (hint) { hint.t -= dt; if (hint.t <= 0) hint = null; }
@@ -414,7 +568,8 @@ export function openPatio(o: PatioOpts) {
     g.fillStyle = 'rgba(41,29,25,.16)';
     g.beginPath(); g.ellipse(pet.x + 6 * PS, ground + 2, 64 * PS * (1 - pet.hop / 300), 8, 0, 0, 7); g.fill();
     const lookP = { x: ball.x, y: ball.y };
-    drawScuffy(g, pet.x, ground - pet.hop, 170 * PS, o.skin, pet.face, { look: lookP, flip: pet.flip, squash: pet.squash !== 1 ? pet.squash : undefined });
+    const lean = pet.kickT > 0 ? (pet.flip ? -1 : 1) * 0.22 * (pet.kickT / 0.28) : 0;
+    drawScuffy(g, pet.x, ground - pet.hop, 170 * PS, o.skin, pet.face, { look: lookP, flip: pet.flip, rot: lean || undefined, squash: Math.abs(pet.squash - 1) > 0.005 ? pet.squash : undefined });
 
     // ---- pelota ----
     const air = Math.max(0, ground - R - ball.y);
@@ -488,7 +643,11 @@ export function openPatio(o: PatioOpts) {
   };
   canvas.addEventListener('pointerdown', (e) => {
     const p = toLocal(e);
-    if (Math.hypot(p.x - ball.x, p.y - ball.y) > R + 26) return;
+    if (Math.hypot(p.x - ball.x, p.y - ball.y) > R + 26) {
+      const ov = petOval();
+      if (((p.x - ov.cx) / (ov.rx + 10)) ** 2 + ((p.y - ov.cy) / (ov.ry + 16)) ** 2 < 1) tapPet();
+      return;
+    }
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
     drag = { dx: ball.x - p.x, dy: ball.y - p.y, hist: [{ x: p.x, y: p.y, t: performance.now() }] };
@@ -516,6 +675,9 @@ export function openPatio(o: PatioOpts) {
     if (sp > 1500) { vx *= 1500 / sp; vy *= 1500 / sp; }
     ball.vx = vx; ball.vy = vy;
     drag = null;
+    lastTouch = 'user';
+    pet.aim = null;
+    pet.think = 0.45 + Math.random() * 0.35;
     if (sp > 150) { thrown = true; scored = false; o.sfx.click(); }
   };
   canvas.addEventListener('pointerup', up);
