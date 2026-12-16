@@ -146,7 +146,7 @@ function goTo(i: number, velocity = 0) {
       last = { x: e.clientX, y: e.clientY };
       if (!pet.hitBody(e.clientX, e.clientY, 20)) return;
       petPath += d;
-      if (ROOMS[room].id === 'bath') return; // en el baño se frota con la esponja
+      if (ROOMS[room].id === 'bath') return; // en el baño se frota con el jabón
       if (petPath > 70) {
         petPath = 0;
         stroke(pet.toLocal(e.clientX, e.clientY).y > 186);
@@ -312,11 +312,16 @@ function feed(id: string) {
 }
 
 function bathTools() {
-  const sponge = h('button', { class: 'tool', 'aria-label': 'Esponja: arrástrala sobre tu mascota' }, h('span', { html: ICON.sponge }), 'Esponja');
+  const name = store.state.petName;
+  // Jabón: como la comida, se arrastra y se frota tú mismo sobre la mascota.
+  const soap = h('button', { class: 'tool', 'aria-label': `Jabón: arrástralo y frota a ${name}` }, h('span', { html: ICON.soap }), 'Jabón');
   let foamed = 0;
-  draggable(sponge, ICON.sponge, {
+  let last = { x: 0, y: 0 };
+  draggable(soap, ICON.soap, {
     near: (x, y) => {
       if (!pet.hitBody(x, y)) return;
+      if (Math.hypot(x - last.x, y - last.y) < 9) return; // hay que frotar, no dejarlo quieto
+      last = { x, y };
       const p = pet.toLocal(x, y);
       pet.addFoam(p.x, p.y);
       foamed++;
@@ -324,33 +329,72 @@ function bathTools() {
         store.update((s) => (s.needs.hygiene = Math.min(100, s.needs.hygiene + 1)));
         sfx.pop();
       }
+      if (foamed % 25 === 0) pet.react('happy', 900);
     },
     drop: () => null,
-    keepOnTap: () => {
-      // sin arrastre (teclado): enjabona un poco
+    onTap: () => {
+      shake(soap);
+      hintOnce('soap', `Arrastra el jabón y frota a ${name}`);
+    },
+    onKey: () => {
       for (let i = 0; i < 8; i++) pet.addFoam(80 + Math.random() * 140, 90 + Math.random() * 130);
       store.update((s) => (s.needs.hygiene = Math.min(100, s.needs.hygiene + 4)));
     },
   });
-  const shower = h('button', { class: 'tool', onclick: rinse }, h('span', { html: ICON.shower }), 'Ducha');
-  return h('div', { class: 'tool-row' }, sponge, shower);
+  // Ducha de mano: el agua cae solo donde la pongas y aclara la espuma.
+  const shower = h('button', { class: 'tool', 'aria-label': `Ducha: arrástrala por encima de ${name} para aclararle` }, h('span', { html: ICON.shower }), 'Ducha');
+  let rinsed = 0;
+  let wet = 0;
+  let lastSplash = 0;
+  draggable(shower, ICON.showerHand, {
+    ghostClass: 'showerhead',
+    ghostExtra: () => h('div', { class: 'shower-water', html: SHOWER_WATER }),
+    start: () => { rinsed = 0; wet = 0; },
+    near: (x, y) => {
+      const p = pet.toLocal(x, y + 30);
+      if (p.x < 10 || p.x > 300 || p.y > 250) return;
+      const n = pet.rinseAt(p.x, p.y);
+      rinsed += n;
+      wet++;
+      const now = performance.now();
+      if (now - lastSplash > 260) { sfx.splash(); lastSplash = now; }
+      if (n) store.update((s) => (s.needs.hygiene = Math.min(100, s.needs.hygiene + n * 0.6)));
+      else if (wet % 12 === 0) store.update((s) => (s.needs.hygiene = Math.min(100, s.needs.hygiene + 1)));
+    },
+    drop: () => null,
+    end: () => finishRinse(rinsed),
+    onTap: () => {
+      shake(shower);
+      hintOnce('shower', `Arrastra la ducha por encima de ${name}`);
+    },
+    onKey: () => {
+      const n = pet.foamCount;
+      pet.clearFoam();
+      store.update((s) => (s.needs.hygiene = Math.min(100, s.needs.hygiene + Math.min(18, 4 + n * 0.5))));
+      finishRinse(n);
+    },
+  });
+  return h('div', { class: 'tool-row' }, soap, shower);
 }
 
-function rinse() {
-  const foam = pet.foamCount;
-  stage.classList.add('showering');
-  sfx.splash();
-  window.setTimeout(() => stage.classList.remove('showering'), 1300);
-  pet.clearFoam();
-  store.update((s) => {
-    s.needs.hygiene = Math.min(100, s.needs.hygiene + Math.min(18, 4 + foam * 0.5));
-    if (foam > 0) s.stats.baths++;
-  });
+// Chorros que salen de los agujeros de la alcachofa y se abren un poco al caer.
+const SHOWER_WATER = `<svg viewBox="0 0 64 230" preserveAspectRatio="none">${[0, 1, 2, 3, 4, 5, 6]
+  .map((i) => {
+    const x0 = 14 + i * 6;
+    const x1 = 3 + i * 9.7;
+    return `<path d="M${x0} 0 L${x1} 230" style="animation-delay:${(-i * 0.07).toFixed(2)}s"/>`;
+  })
+  .join('')}</svg>`;
+
+function finishRinse(rinsed: number) {
+  if (rinsed > 0 && pet.foamCount === 0) {
+    store.update((s) => s.stats.baths++);
+    window.setTimeout(() => {
+      pet.play('joy');
+      sfx.ok();
+    }, 250);
+  }
   store.persist();
-  window.setTimeout(() => {
-    pet.play('joy');
-    sfx.ok();
-  }, 700);
 }
 
 function bedTools() {
@@ -407,18 +451,22 @@ function shopTools() {
   );
 }
 
-// ---------------- Arrastrar (comida / esponja) ----------------
+// ---------------- Arrastrar (comida, jabón y ducha) ----------------
 function draggable(btn: HTMLElement, iconHtml: string, o: {
   near: (x: number, y: number) => void;
   drop: (x: number, y: number) => { x: number; y: number } | null;
   done?: () => void;
-  keepOnTap?: () => void;
   onTap?: () => void;
+  onKey?: () => void;
+  start?: () => void;
+  end?: () => void;
+  ghostClass?: string;
+  ghostExtra?: () => HTMLElement;
 }) {
   btn.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      o.keepOnTap ? o.keepOnTap() : o.done?.();
+      o.onKey ? o.onKey() : o.done?.();
     }
   });
   btn.addEventListener('pointerdown', (e) => {
@@ -426,16 +474,22 @@ function draggable(btn: HTMLElement, iconHtml: string, o: {
     sfx.unlock();
     const r = btn.getBoundingClientRect();
     const grab = { x: e.clientX - r.left, y: e.clientY - r.top };
-    const ghost = h('div', { class: 'drag-ghost', html: iconHtml, style: `width:${r.width}px;height:${r.height}px` });
+    const ghost = h('div', { class: `drag-ghost ${o.ghostClass ?? ''}`, html: iconHtml, style: `width:${r.width}px;height:${r.height}px` });
+    let extra: HTMLElement | null = null;
     document.body.appendChild(ghost);
+    o.start?.();
     const vt = new VelocityTracker();
-    let cx = r.left, cy = r.top;
+    let cx = r.left, cy = r.top, k = 1;
     let moved = 0;
-    const place = () => (ghost.style.transform = `translate(${cx}px, ${cy}px)`);
+    // translate y scale en la misma transformación: con la propiedad `scale`
+    // aparte, el encogimiento también encogía el desplazamiento y la comida
+    // salía volando hacia la esquina de arriba (donde está la barra de hambre).
+    const place = () => (ghost.style.transform = `translate(${cx}px, ${cy}px) scale(${k})`);
     place();
     btn.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       moved += Math.abs(ev.movementX) + Math.abs(ev.movementY);
+      if (!extra && moved >= 8 && o.ghostExtra) ghost.append((extra = o.ghostExtra()));
       cx = ev.clientX - grab.x;
       cy = ev.clientY - grab.y;
       vt.add(ev.clientX, ev.clientY);
@@ -448,22 +502,29 @@ function draggable(btn: HTMLElement, iconHtml: string, o: {
       btn.removeEventListener('pointercancel', up);
       const tapped = moved < 8;
       const target = tapped ? null : o.drop(ev.clientX, ev.clientY);
-      if (tapped) (o.keepOnTap ?? o.onTap)?.();
+      extra?.remove();
+      if (tapped) o.onTap?.();
+      else o.end?.();
       if (!target && !tapped) pet.setMouthOpen(false);
       const v = vt.velocity();
       const to = target ? { x: target.x - r.width / 2, y: target.y - r.height / 2 } : { x: r.left, y: r.top };
       const sx = new SpringValue(cx, (val) => { cx = val; place(); }, 0.3, 1);
       const sy = new SpringValue(cy, (val) => { cy = val; place(); }, 0.3, 1);
-      const sc = new SpringValue(1, (val) => (ghost.style.scale = String(val)), 0.3, 1);
+      const sc = new SpringValue(1, (val) => { k = val; place(); }, 0.3, 1);
       let left = 2;
       const fin = () => {
         if (--left > 0) return;
         ghost.remove();
-        if (target) o.done?.();
       };
       sx.to(to.x, { velocity: v.x, damping: target ? 1 : 0.8, onRest: fin });
       sy.to(to.y, { velocity: v.y, damping: target ? 1 : 0.8, onRest: fin });
-      if (target) sc.to(0.2);
+      if (target) {
+        // se la come en la boca: encoge y desaparece allí mismo
+        sc.to(0.25);
+        ghost.style.transition = 'opacity .22s ease-in .12s';
+        ghost.style.opacity = '0';
+        window.setTimeout(() => o.done?.(), 260);
+      }
     };
     btn.addEventListener('pointermove', move);
     btn.addEventListener('pointerup', up);

@@ -21,6 +21,7 @@ export function runTutorial(steps: CoachStep[], onDone: () => void) {
   document.body.appendChild(root);
 
   const place = () => {
+    if (!steps[i]) return;
     const r = steps[i].target.getBoundingClientRect();
     const pad = 8;
     Object.assign(ring.style, {

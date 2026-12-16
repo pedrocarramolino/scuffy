@@ -328,6 +328,22 @@ export class PetCharacter {
     foam.appendChild(c);
   }
 
+  /** Aclara la espuma que cae bajo el chorro de la ducha (coordenadas del dibujo). Devuelve cuántas burbujas quitó. */
+  rinseAt(x: number, y: number, halfWidth = 36) {
+    let n = 0;
+    for (const c of Array.from(this.q.foam.children) as SVGCircleElement[]) {
+      if (c.classList.contains('going')) continue;
+      const bx = Number(c.getAttribute('cx'));
+      const by = Number(c.getAttribute('cy'));
+      if (Math.abs(bx - x) < halfWidth && by > y - 20) {
+        c.classList.add('going');
+        window.setTimeout(() => c.remove(), 420);
+        n++;
+      }
+    }
+    return n;
+  }
+
   get foamCount() {
     return this.q.foam.childElementCount;
   }
@@ -346,18 +362,22 @@ export class PetCharacter {
     return this.toScreen(150, 166);
   }
 
+  // Conversión pantalla ↔ dibujo a partir de la caja en pantalla de un
+  // rectángulo de referencia (0,0)-(300,250). getScreenCTM falla en Safari de
+  // iPhone cuando hay transformaciones CSS por encima, y mandaba la comida arriba.
+  private refBox() {
+    const r = this.q.ref.getBoundingClientRect();
+    return { l: r.left, t: r.top, sx: r.width / 300 || 1, sy: r.height / 250 || 1 };
+  }
+
   toScreen(x: number, y: number) {
-    const m = (this.q.squash as SVGGraphicsElement).getScreenCTM();
-    if (!m) return { x: 0, y: 0 };
-    const pt = new DOMPoint(x, y).matrixTransform(m);
-    return { x: pt.x, y: pt.y };
+    const b = this.refBox();
+    return { x: b.l + x * b.sx, y: b.t + y * b.sy };
   }
 
   toLocal(clientX: number, clientY: number) {
-    const m = (this.q.squash as SVGGraphicsElement).getScreenCTM();
-    if (!m) return { x: 0, y: 0 };
-    const pt = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
-    return { x: pt.x, y: pt.y };
+    const b = this.refBox();
+    return { x: (clientX - b.l) / b.sx, y: (clientY - b.t) / b.sy };
   }
 
   /** ¿Está este punto de pantalla sobre el cuerpo? */
@@ -449,6 +469,7 @@ export class PetCharacter {
   </defs>
   <ellipse data-q="shadow" cx="150" cy="254" rx="112" ry="11" fill="rgba(41,29,25,.16)"/>
   <g data-q="squash">
+    <rect data-q="ref" x="0" y="0" width="300" height="250" fill="none" stroke="none" pointer-events="none"/>
     <g data-q="tail">
       <path d="${TAIL}" style="fill:var(--fur)"/>
       <g clip-path="url(#${p}-tail)">${TAIL_STRIPES.map((d) => `<path d="${d}" style="stroke:var(--stripe)" stroke-width="10" stroke-linecap="round"/>`).join('')}</g>

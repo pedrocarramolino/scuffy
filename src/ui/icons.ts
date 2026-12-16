@@ -22,6 +22,8 @@ export const ICON = {
   star: S('<path d="M24 6 l5 11 12 1 -9 8 3 12 -11 -6 -11 6 3 -12 -9 -8 12 -1z" fill="#FFD95A"/>'),
   shirt: S('<path d="M16 6 l-10 6 4 9 5 -2 v21 h18 v-21 l5 2 4 -9 -10 -6 q-8 6 -16 0z" fill="#F27FA7"/>'),
   lamp: S('<path d="M14 26 l6 -18 h8 l6 18z" fill="#FFE07A"/><path d="M24 26 v12 M16 40 h16"/>'),
+  soap: S('<rect x="7" y="15" width="34" height="22" rx="9" fill="#F7B8CF"/><path d="M13 21 q6 -3 12 0" stroke="#fff" stroke-width="2.5"/><circle cx="36" cy="10" r="4" fill="#fff"/><circle cx="29" cy="7" r="2.5" fill="#fff"/>'),
+  showerHand: '<svg viewBox="0 0 80 80" aria-hidden="true"><path d="M40 4 V18" stroke="#291D19" stroke-width="10" stroke-linecap="round"/><path d="M40 4 V18" stroke="#C9D3DA" stroke-width="5" stroke-linecap="round"/><path d="M14 32 Q14 16 40 16 Q66 16 66 32 Z" fill="#E7EEF2" stroke="#291D19" stroke-width="4" stroke-linejoin="round"/><rect x="12" y="31" width="56" height="9" rx="4.5" fill="#B9C7D0" stroke="#291D19" stroke-width="4"/><g fill="#5AAFD9"><circle cx="24" cy="36" r="1.8"/><circle cx="33" cy="36" r="1.8"/><circle cx="42" cy="36" r="1.8"/><circle cx="51" cy="36" r="1.8"/><circle cx="58" cy="36" r="1.5"/></g></svg>',
   sponge: S('<rect x="8" y="14" width="32" height="22" rx="7" fill="#FFD95A"/><circle cx="17" cy="22" r="2"/><circle cx="29" cy="28" r="2"/><circle cx="31" cy="20" r="1.5"/>'),
   shower: S('<path d="M10 40 V14 a8 8 0 0 1 16 0"/><path d="M18 18 h16 l-2 6 h-12z" fill="#CFEAF7"/><path d="M22 30 v3 M27 30 v5 M32 30 v3"/>'),
 };
