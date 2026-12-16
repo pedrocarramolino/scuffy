@@ -1,5 +1,5 @@
 import { BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, EYE_R_SIZE, MASK_L, MIRROR, NOSE, TAIL, TAIL_STRIPES, VIEWBOX } from './paths';
-import { getSkin, IRIS, OUTLINE } from './skins';
+import { getSkin, OUTLINE } from './skins';
 import { accessorySVG } from './accessories';
 import { Spring, prefersReducedMotion } from '../spring';
 
@@ -381,11 +381,12 @@ export class PetCharacter {
         <g clip-path="url(#${p}-clip${side})">
           <g data-q="iris${side}">
             <g data-q="irisN${side}">
-              <circle r="21" fill="${IRIS}"/>
-              <circle r="19.5" fill="none" stroke="#0E5F86" stroke-width="3"/>
-              <circle r="13" fill="#101010"/>
-              <circle cx="6" cy="-7" r="6" fill="#fff"/>
-              <circle cx="-7" cy="7" r="2.6" fill="#fff"/>
+              <circle r="25" fill="url(#${p}-iris)"/>
+              <circle r="22" fill="none" stroke="#9FD3EA" stroke-opacity=".07" stroke-width="4" stroke-dasharray="1 2.6"/>
+              <circle r="24.2" fill="none" stroke="#0A2E42" stroke-width="1.6"/>
+              <circle r="19" fill="#0B0B0D"/>
+              <circle r="19" fill="url(#${p}-pupil)"/>
+              <circle cx="-7.5" cy="-10" r="6.2" fill="#fff"/>
             </g>
             <g data-q="irisH${side}" style="display:none">
               <path d="${HEART}" transform="scale(1.45)" fill="#E84A72" stroke="${OUTLINE}" stroke-width="2"/>
@@ -395,7 +396,7 @@ export class PetCharacter {
           <path data-q="lid${side}" style="fill:var(--mask)"/>
           <path data-q="lidE${side}" class="ln" style="stroke-width:3.5"/>
         </g>
-        <circle cx="${cx}" cy="${cy}" r="${EYE_R_SIZE}" fill="none" stroke="${OUTLINE}" stroke-width="4"/>
+        <circle cx="${cx}" cy="${cy}" r="${EYE_R_SIZE}" fill="none" stroke="${OUTLINE}" stroke-width="5"/>
       </g>
       <path data-q="arc${side}" class="ln" style="stroke-width:5.5;display:none"/>`;
 
@@ -414,6 +415,15 @@ export class PetCharacter {
     <pattern id="${p}-tex" width="96" height="96" patternUnits="userSpaceOnUse">
       <image href="${noiseTexture()}" width="96" height="96"/>
     </pattern>
+    <linearGradient id="${p}-iris" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E3550"/>
+      <stop offset="0.45" stop-color="#17587A"/>
+      <stop offset="1" stop-color="#3195C2"/>
+    </linearGradient>
+    <radialGradient id="${p}-pupil" cx="0.5" cy="0.62" r="0.6">
+      <stop offset="0.6" stop-color="#0B0B0D" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1E3A4C" stop-opacity=".55"/>
+    </radialGradient>
     <linearGradient id="${p}-shine" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#fff" stop-opacity="0"/>
       <stop offset="0.5" stop-color="#fff" stop-opacity="0.55"/>

@@ -82,8 +82,8 @@ const SVG: Record<string, { slot: Slot; svg: string }> = {
   'face-gafas': {
     slot: 'face',
     svg: `<g fill="rgba(255,255,255,.10)" stroke="#2A2A2A" stroke-width="6">
-      <circle cx="115" cy="128" r="35"/><circle cx="185" cy="128" r="35"/></g>
-      <path d="M146 120 Q150 113 154 120 M80 120 L50 110 M220 120 L250 110" stroke="#2A2A2A" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+      <circle cx="115" cy="128" r="38.5"/><circle cx="185" cy="128" r="38.5"/></g>
+      <path d="M147 118 Q150 112 153 118 M77 120 L48 110 M223 120 L252 110" stroke="#2A2A2A" stroke-width="5" fill="none" stroke-linecap="round"/>`,
   },
   'face-bigote': {
     slot: 'face',
@@ -91,15 +91,15 @@ const SVG: Record<string, { slot: Slot; svg: string }> = {
   },
   'face-gafas-sol': {
     slot: 'face',
-    svg: `<path d="M78 110 Q115 100 148 110 Q148 148 115 152 Q80 148 78 110Z" fill="#1C1C26" ${st}/>
-      <path d="M222 110 Q185 100 152 110 Q152 148 185 152 Q220 148 222 110Z" fill="#1C1C26" ${st}/>
+    svg: `<path d="M74 104 Q114 92 148 104 Q150 156 114 162 Q76 156 74 104Z" fill="#1C1C26" ${st}/>
+      <path d="M226 104 Q186 92 152 104 Q150 156 186 162 Q224 156 226 104Z" fill="#1C1C26" ${st}/>
       <path d="M90 116 L104 116 M196 116 L210 116" stroke="#fff" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
-      <path d="M78 112 L50 104 M222 112 L250 104" stroke="${O}" stroke-width="5" stroke-linecap="round"/>`,
+      <path d="M74 106 L48 100 M226 106 L252 100" stroke="${O}" stroke-width="5" stroke-linecap="round"/>`,
   },
   'face-monoculo': {
     slot: 'face',
-    svg: `<circle cx="185" cy="128" r="35" fill="rgba(255,255,255,.14)" stroke="#D4A63A" stroke-width="6"/>
-      <path d="M218 142 Q240 184 214 220" stroke="#D4A63A" stroke-width="3" stroke-dasharray="4 4" fill="none"/>`,
+    svg: `<circle cx="185" cy="128" r="38.5" fill="rgba(255,255,255,.14)" stroke="#D4A63A" stroke-width="6"/>
+      <path d="M221 144 Q242 184 214 220" stroke="#D4A63A" stroke-width="3" stroke-dasharray="4 4" fill="none"/>`,
   },
   'neck-pajarita': {
     slot: 'neck',

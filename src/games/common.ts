@@ -1,6 +1,6 @@
 // Utilidades de dibujo compartidas por los minijuegos.
-import { BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, MASK_L, NOSE, TAIL } from '../pet/paths';
-import { IRIS, OUTLINE, type SkinColors } from '../pet/skins';
+import { BODY, EAR_IN, EAR_OUT, EYE_L, EYE_R, EYE_R_SIZE, MASK_L, NOSE, TAIL } from '../pet/paths';
+import { IRIS, IRIS_BOTTOM, IRIS_TOP, OUTLINE, type SkinColors } from '../pet/skins';
 
 const paths = typeof Path2D !== 'undefined'
   ? { body: new Path2D(BODY), earOut: new Path2D(EAR_OUT), earIn: new Path2D(EAR_IN), tail: new Path2D(TAIL), nose: new Path2D(NOSE) }
@@ -96,15 +96,20 @@ export function drawScuffy(g: CanvasRenderingContext2D, x: number, y: number, w:
     }
     const big = face === 'surprised';
     g.fillStyle = '#fff';
-    g.beginPath(); g.arc(e.cx, e.cy, 31, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(e.cx, e.cy, EYE_R_SIZE, 0, Math.PI * 2); g.fill();
     g.lineWidth = 5; g.stroke();
     const dy = face === 'sad' ? 4 : 0;
-    g.fillStyle = IRIS;
-    g.beginPath(); g.arc(e.cx, e.cy + dy, big ? 15 : 21, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#101010';
-    g.beginPath(); g.arc(e.cx, e.cy + dy, big ? 9 : 13, 0, Math.PI * 2); g.fill();
+    const ir = big ? 17 : 25;
+    const grd = g.createLinearGradient(0, e.cy + dy - ir, 0, e.cy + dy + ir);
+    grd.addColorStop(0, IRIS_TOP);
+    grd.addColorStop(0.45, IRIS);
+    grd.addColorStop(1, IRIS_BOTTOM);
+    g.fillStyle = grd;
+    g.beginPath(); g.arc(e.cx, e.cy + dy, ir, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#0B0B0D';
+    g.beginPath(); g.arc(e.cx, e.cy + dy, big ? 12 : 19, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#fff';
-    g.beginPath(); g.arc(e.cx + 6, e.cy - 7 + dy, 6, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(e.cx - 7.5, e.cy - 10 + dy, big ? 4.5 : 6.2, 0, Math.PI * 2); g.fill();
   }
   // nariz y boca
   g.fillStyle = '#101010';

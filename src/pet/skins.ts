@@ -11,7 +11,10 @@ export interface SkinColors {
   fx?: 'galaxy' | 'gold';
 }
 
-export const IRIS = '#168FC0';
+/** Iris azul petróleo (como en la referencia): oscuro arriba, más claro abajo. */
+export const IRIS = '#1F6E96';
+export const IRIS_TOP = '#0E3550';
+export const IRIS_BOTTOM = '#3195C2';
 export const OUTLINE = '#291D19';
 
 export const SKINS: Record<string, SkinColors> = {

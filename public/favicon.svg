@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs><linearGradient id="ir" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E3550"/><stop offset=".45" stop-color="#17587A"/><stop offset="1" stop-color="#3195C2"/></linearGradient></defs>
   <rect width="1024" height="1024" fill="#F3ECE4"/>
   <g transform="translate(512 520) scale(1.1) translate(-512 -479)">
   <!-- orejas -->
@@ -13,12 +14,12 @@
   <!-- ojos -->
   <circle cx="404" cy="522" r="58" fill="#FFFFFF"/>
   <circle cx="620" cy="522" r="58" fill="#FFFFFF"/>
-  <circle cx="410" cy="526" r="38" fill="#168FC0"/>
-  <circle cx="626" cy="526" r="38" fill="#168FC0"/>
-  <circle cx="410" cy="526" r="20" fill="#1A1412"/>
-  <circle cx="626" cy="526" r="20" fill="#1A1412"/>
-  <circle cx="424" cy="510" r="10" fill="#FFFFFF"/>
-  <circle cx="640" cy="510" r="10" fill="#FFFFFF"/>
+  <circle cx="406" cy="524" r="42" fill="url(#ir)"/>
+  <circle cx="622" cy="524" r="42" fill="url(#ir)"/>
+  <circle cx="406" cy="524" r="31" fill="#0B0B0D"/>
+  <circle cx="622" cy="524" r="31" fill="#0B0B0D"/>
+  <circle cx="394" cy="507" r="10" fill="#FFFFFF"/>
+  <circle cx="610" cy="507" r="10" fill="#FFFFFF"/>
   <!-- nariz -->
   <path d="M492 600 Q512 592 532 600 Q526 620 512 622 Q498 620 492 600 Z" fill="#1A1412"/>
   </g>
