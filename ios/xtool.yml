@@ -1,0 +1,7 @@
+version: 1
+# Cámbialo si quieres; con una cuenta gratuita de Apple, xtool le añade un sufijo de tu equipo.
+bundleID: app.scuffy.Scuffy
+infoPath: Info.plist
+iconPath: Icon.png
+resources:
+  - Web
