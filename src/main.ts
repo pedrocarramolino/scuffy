@@ -2,7 +2,7 @@ import './styles.css';
 import { PetCharacter, type Mood, type PetAnimation } from './pet/PetCharacter';
 import { store } from './store';
 import { addWeight, claimDaily, fatness, isSick, levelFromXp, levelProgress, weightStage, WEIGHT_STAGES, type GameState } from './state';
-import { BACKGROUNDS, ITEM_BY_ID } from './catalog';
+import { BACKGROUNDS, ITEM_BY_ID, ITEMS } from './catalog';
 import { GAMES } from './games/registry';
 import { TIERS } from './economy';
 import { music, sfx } from './audio';
@@ -77,6 +77,9 @@ const prevBtn = h('button', { class: 'icon-btn nav prev', 'aria-label': 'Habitac
 const nextBtn = h('button', { class: 'icon-btn nav next', 'aria-label': 'Habitación siguiente', html: ICON.right });
 const stage = h('main', { class: 'stage' }, track, ambient, night, roomTitle, prevBtn, nextBtn, petWrap);
 const controls = h('section', { class: 'controls', 'aria-label': 'Acciones' });
+let fridgeOpen = false;
+let lastFoodSig = '';
+const fridgePanel = h('div', { class: 'fridge-panel', role: 'dialog', 'aria-label': 'Nevera' });
 const dock = h('nav', { class: 'dock', 'aria-label': 'Habitaciones' });
 const dockBtns = ROOMS.map((r, i) => {
   const b = h('button', { class: 'dock-btn', 'aria-label': r.name, html: r.icon, onclick: () => goTo(i) });
@@ -204,6 +207,7 @@ function goTo(i: number, velocity = 0) {
 window.addEventListener('keydown', (e) => {
   if (document.body.classList.contains('in-game') || document.querySelector('.sheet-root')) return;
   if ((e.target as Element).closest('input')) return;
+  if (e.key === 'Escape' && fridgeOpen) return closeFridge();
   if (e.key === 'ArrowRight') goTo(room + 1);
   if (e.key === 'ArrowLeft') goTo(room - 1);
 });
@@ -247,60 +251,101 @@ function tapPet() {
 function renderControls() {
   const id = ROOMS[room].id;
   controls.replaceChildren();
-  if (id === 'kitchen') controls.append(h('div', { class: 'kitchen' }, weightMeter(), fridge()));
+  if (id === 'kitchen') controls.append(fridge());
   else if (id === 'bath') controls.append(bathTools());
   else if (id === 'bedroom') controls.append(bedTools());
   else if (id === 'games') controls.append(gameTools());
   else controls.append(shopTools());
+  if (id !== 'kitchen') closeFridge();
+  else if (fridgeOpen) renderFridgePanel();
+  lastFoodSig = foodSig();
 }
 
-function weightMeter() {
+// ---------------- Nevera ----------------
+
+function foodSig() {
+  return Object.entries(store.state.food).filter(([, n]) => n > 0).map(([k, n]) => `${k}:${n}`).join(',');
+}
+
+/** Alimentos comprados, en el orden de la tienda (primero lo sano). */
+function ownedFoods(): [string, number][] {
   const s = store.state;
-  const st = weightStage(s.weight);
-  const name = WEIGHT_STAGES[st].name;
-  return h('div', { class: `weight w${st}`, role: 'meter', 'aria-label': `Peso: ${name}`, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(s.weight)) },
-    h('span', { class: 'weight-label' }, 'Peso'),
-    h('span', { class: 'weight-track' }, h('span', { class: 'weight-dot', style: `left:${s.weight.toFixed(1)}%` })),
-    h('span', { class: 'weight-name' }, name),
+  return ITEMS.filter((it) => it.category === 'food' && (s.food[it.id] ?? 0) > 0).map((it) => [it.id, s.food[it.id]]);
+}
+
+function foodTile(id: string, n: number, inFridge = false) {
+  const it = ITEM_BY_ID[id];
+  const card = h('button', { class: 'food', role: 'listitem', 'aria-label': `${it.name}, quedan ${n}. Arrástrala hasta ${store.state.petName}.` },
+    h('span', { class: 'food-icon', html: FOOD_ICON[id] ?? '' }),
+    h('span', { class: 'food-count' }, `${n}`),
   );
+  draggable(card, FOOD_ICON[id] ?? '', {
+    near: (x, y) => {
+      if (inFridge) fridgePanel.classList.add('dragging');
+      const m = pet.mouthPoint();
+      pet.setMouthOpen(Math.hypot(x - m.x, y - m.y) < 150);
+    },
+    drop: (x, y) => {
+      const m = pet.mouthPoint();
+      pet.setMouthOpen(false);
+      return Math.hypot(x - m.x, y - m.y) < 110 || pet.hitBody(x, y) ? m : null;
+    },
+    end: () => fridgePanel.classList.remove('dragging'),
+    done: () => feed(id),
+    onTap: () => {
+      fridgePanel.classList.remove('dragging');
+      shake(card);
+      hintOnce('feed', `Arrastra la comida hasta ${store.state.petName}`);
+    },
+  });
+  return card;
 }
 
 function fridge() {
-  const s = store.state;
-  const foods = Object.entries(s.food).filter(([, n]) => n > 0);
-  const strip = h('div', { class: 'fridge', role: 'list', 'aria-label': 'Nevera' });
+  const foods = ownedFoods();
+  const total = foods.reduce((a, [, n]) => a + n, 0);
+  const strip = h('div', { class: 'fridge', role: 'list', 'aria-label': 'Comida a mano' });
+  const door = h('button', { class: 'fridge-door', 'aria-label': `Abrir la nevera (${total} alimentos)`, onclick: () => (fridgeOpen ? closeFridge() : openFridge()) },
+    h('span', { html: ICON.fridge }), h('b', {}, `${total}`));
   if (!foods.length) {
-    strip.append(h('p', { class: 'muted' }, 'La nevera está vacía. '), h('button', { class: 'btn small primary', onclick: () => openShop('food', refresh) }, 'Comprar comida'));
-    return strip;
+    strip.append(h('p', { class: 'muted small fridge-empty' }, 'La nevera está vacía'), h('button', { class: 'food add', 'aria-label': 'Comprar comida', html: ICON.cart, onclick: () => openShop('food', refresh) }));
+    return h('div', { class: 'kitchen' }, door, strip);
   }
-  for (const [id, n] of foods) {
-    const it = ITEM_BY_ID[id];
-    if (!it) continue;
-    const junk = (it.effect?.weight ?? 0) > 0;
-    const card = h('button', { class: `food ${junk ? 'junk' : ''}`, role: 'listitem', 'aria-label': `${it.name}, quedan ${n}. Arrástrala hasta ${store.state.petName}.` },
-      h('span', { class: 'food-icon', html: FOOD_ICON[id] ?? '' }),
-      h('span', { class: 'food-count' }, `×${n}`),
-    );
-    draggable(card, FOOD_ICON[id] ?? '', {
-      near: (x, y) => {
-        const m = pet.mouthPoint();
-        pet.setMouthOpen(Math.hypot(x - m.x, y - m.y) < 150);
-      },
-      drop: (x, y) => {
-        const m = pet.mouthPoint();
-        pet.setMouthOpen(false);
-        return Math.hypot(x - m.x, y - m.y) < 110 || pet.hitBody(x, y) ? m : null;
-      },
-      done: () => feed(id),
-      onTap: () => {
-        shake(card);
-        hintOnce('feed', `Arrastra la comida hasta ${store.state.petName}`);
-      },
-    });
-    strip.append(card);
-  }
+  for (const [id, n] of foods) strip.append(foodTile(id, n));
   strip.append(h('button', { class: 'food add', 'aria-label': 'Comprar comida', html: ICON.cart, onclick: () => openShop('food', refresh) }));
-  return strip;
+  return h('div', { class: 'kitchen' }, door, strip);
+}
+
+function renderFridgePanel() {
+  const foods = ownedFoods();
+  const shelves: HTMLElement[] = [];
+  for (let i = 0; i < Math.max(2, Math.ceil(foods.length / 4)); i++) {
+    shelves.push(h('div', { class: 'shelf', role: 'list' }, ...foods.slice(i * 4, i * 4 + 4).map(([id, n]) => foodTile(id, n, true))));
+  }
+  fridgePanel.replaceChildren(
+    h('div', { class: 'fridge-head' },
+      h('div', {}, h('h2', {}, 'Nevera'), h('p', {}, foods.length ? 'Arrastra la comida hasta la boca' : 'Aún no hay nada dentro')),
+      h('button', { class: 'fridge-buy', onclick: () => openShop('food', refresh) }, h('span', { html: ICON.cart }), 'Comprar'),
+      h('button', { class: 'sheet-close', 'aria-label': 'Cerrar nevera', html: ICON.close, onclick: () => closeFridge() }),
+    ),
+    h('div', { class: 'fridge-inside' }, ...shelves),
+  );
+}
+
+function openFridge() {
+  if (ROOMS[room].id !== 'kitchen') return;
+  fridgeOpen = true;
+  renderFridgePanel();
+  if (!fridgePanel.isConnected) app.append(fridgePanel);
+  fridgePanel.style.bottom = `${dock.offsetHeight}px`;
+  requestAnimationFrame(() => fridgePanel.classList.add('open'));
+  sfx.tap();
+}
+
+function closeFridge() {
+  if (!fridgeOpen) return;
+  fridgeOpen = false;
+  fridgePanel.classList.remove('open', 'dragging');
 }
 
 function feed(id: string) {
@@ -590,6 +635,7 @@ function refresh() {
   pet.animation = s.sleeping ? 'sleep' : computeMood(s) === 'sad' || computeMood(s) === 'sick' ? 'sad' : 'idle';
   pet.setDirt((60 - s.needs.hygiene) / 60);
   pet.setFat(fatness(s.weight));
+  if (foodSig() !== lastFoodSig) renderControls();
   stage.classList.toggle('is-night', s.sleeping);
   syncMusic();
   const bgImg = s.equipped.bg ? BACKGROUNDS[s.equipped.bg] : '';

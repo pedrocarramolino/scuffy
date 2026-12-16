@@ -8,6 +8,7 @@ export const ICON = {
   energy: S('<path d="M27 4 L12 27 h11 l-3 17 16 -24 h-11z" fill="#FFE07A"/>'),
   games: S('<path d="M10 16 h28 a8 8 0 0 1 8 8 l1 8 a6 6 0 0 1 -10 4 l-4 -4 h-18 l-4 4 a6 6 0 0 1 -10 -4 l1 -8 a8 8 0 0 1 8 -8z" fill="#fff"/><path d="M14 22 v8 M10 26 h8"/><circle cx="31" cy="24" r="1.5" fill="#291D19"/><circle cx="35" cy="28" r="1.5" fill="#291D19"/>'),
   cart: S('<path d="M4 8 h6 l5 22 h22 l5 -16 h-29"/><circle cx="18" cy="38" r="3"/><circle cx="33" cy="38" r="3"/>'),
+  fridge: S('<rect x="11" y="4" width="26" height="40" rx="5"/><path d="M11 18 h26 M16 10 v4 M16 23 v8"/>'),
   heal: S('<rect x="8" y="8" width="32" height="32" rx="8" fill="#fff"/><path d="M24 15 v18 M15 24 h18" stroke-width="6"/>'),
   coin: S('<circle cx="24" cy="24" r="17" fill="#FFD95A"/><circle cx="24" cy="24" r="11"/><path d="M24 18 v12"/>'),
   trophy: S('<path d="M15 8 h18 v10 a9 9 0 0 1 -18 0z" fill="#FFD95A"/><path d="M15 11 h-6 a6 6 0 0 0 7 9 M33 11 h6 a6 6 0 0 1 -7 9 M24 27 v7 M16 40 h16 l-2 -6 h-12z"/>'),
@@ -57,10 +58,13 @@ export const FOOD_ICON: Record<string, string> = {
       `<path d="M24 15 C24 11 25.5 7.5 28.5 5.5" fill="none"/><path d="M26 11 C29 6 35 5.5 38 8 C35 12.5 29.5 13.5 26 11Z" fill="#6BBF59"/>`,
   ),
   'food-platano': F(
-    `<path d="M9 12 C7 26 15 39 30 41 C36 41.6 41 39 42 36 C34 37 22 33 16.5 21 C14.8 17 14.5 13.5 15 10.5Z" fill="#FFD447"/>` +
-      SH('M42 36 C34.5 37 24 33.5 18 24 C23 31 31 35.6 41 34.3 Z', '#E6A92A') +
-      HL('M11 15 C11 22 13.5 28 17.5 32 C14.5 27.5 13 21.5 13 16Z', 0.6) +
-      `<path d="M9 12 L9.5 8 L14.5 8.5 L15 10.5" fill="#8A6A3A"/>`,
+    // Plátano rechoncho tumbado: gordito en el centro, tallo a la derecha y puntita oscura.
+    `<path d="M7.5 18 C5.5 32 20 43.5 33 37.5 C40.5 34 43.5 24.5 41.5 13 C39 22.5 32 30 22.5 29.5 C15 29 10 24.5 7.5 18 Z" fill="#FFD447"/>` +
+      SH('M10 29 C14 36.5 23.5 41 33 37.3 C38.6 34.8 41.6 30 42.2 24.5 C37.5 35 24 39.5 10 29 Z', '#EBB12F') +
+      HL('M12.5 23.6 C17 28.4 24.5 30.4 31.5 27.6 C25 29.4 17.5 28.4 12.5 23.6 Z', 0.85) +
+      `<path d="M12 26.5 C17 33 27 35.5 37 30" fill="none" stroke="#E2A82C" stroke-width="1.5"/>` +
+      `<path d="M40 14.5 L40.8 6.4 Q43 5.4 44.8 6.6 L43.6 14.8 Z" fill="#9A7240"/>` +
+      `<path d="M7.6 18.2 Q6.2 16.4 6.6 15.2 Q8.8 15.8 9.2 17.8 Z" fill="#5B3B1A" stroke-width="1.6"/>`,
   ),
   'food-fresas': F(
     `<path d="M24 16 C33 14 41 19 39.5 27 C38 35 30 43 24 43 C18 43 10 35 8.5 27 C7 19 15 14 24 16Z" fill="#EF4B5C"/>` +

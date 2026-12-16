@@ -113,6 +113,8 @@ export function toast(msg: string, kind: 'info' | 'warn' | 'ok' = 'info') {
   }
   const t = h('div', { class: `toast ${kind}` }, msg);
   host.appendChild(t);
+  // Como mucho dos avisos a la vez: comprar varias cosas seguidas no llena la pantalla.
+  while (host.children.length > 2) host.firstElementChild!.remove();
   window.setTimeout(() => t.classList.add('out'), 2200);
   window.setTimeout(() => t.remove(), 2600);
 }
