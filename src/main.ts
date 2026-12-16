@@ -1,7 +1,7 @@
 import './styles.css';
 import { PetCharacter, type Mood, type PetAnimation } from './pet/PetCharacter';
 import { store } from './store';
-import { claimDaily, isSick, levelFromXp, levelProgress, type GameState } from './state';
+import { addWeight, claimDaily, fatness, isSick, levelFromXp, levelProgress, weightStage, WEIGHT_STAGES, type GameState } from './state';
 import { BACKGROUNDS, ITEM_BY_ID } from './catalog';
 import { GAMES } from './games/registry';
 import { TIERS } from './economy';
@@ -87,8 +87,11 @@ app.append(header, stage, controls, dock);
 
 // ---------------- Navegación entre habitaciones (swipe con muelle) ----------------
 let room = 0;
+// la pelota se crea más abajo; aquí solo guardamos cómo seguir el deslizamiento
+let ballFollow: ((p: number) => void) | null = null;
 const pos = new SpringValue(0, (v) => {
   track.style.transform = `translateX(${(-v * 100).toFixed(3)}%)`;
+  ballFollow?.(v);
 }, 0.38, 1);
 
 function goTo(i: number, velocity = 0) {
@@ -242,11 +245,22 @@ function tapPet() {
 function renderControls() {
   const id = ROOMS[room].id;
   controls.replaceChildren();
-  if (id === 'kitchen') controls.append(fridge());
+  if (id === 'kitchen') controls.append(h('div', { class: 'kitchen' }, weightMeter(), fridge()));
   else if (id === 'bath') controls.append(bathTools());
   else if (id === 'bedroom') controls.append(bedTools());
   else if (id === 'games') controls.append(gameTools());
   else controls.append(shopTools());
+}
+
+function weightMeter() {
+  const s = store.state;
+  const st = weightStage(s.weight);
+  const name = WEIGHT_STAGES[st].name;
+  return h('div', { class: `weight w${st}`, role: 'meter', 'aria-label': `Peso: ${name}`, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(s.weight)) },
+    h('span', { class: 'weight-label' }, 'Peso'),
+    h('span', { class: 'weight-track' }, h('span', { class: 'weight-dot', style: `left:${s.weight.toFixed(1)}%` })),
+    h('span', { class: 'weight-name' }, name),
+  );
 }
 
 function fridge() {
@@ -260,7 +274,8 @@ function fridge() {
   for (const [id, n] of foods) {
     const it = ITEM_BY_ID[id];
     if (!it) continue;
-    const card = h('button', { class: 'food', role: 'listitem', 'aria-label': `${it.name}, quedan ${n}. Arrástrala hasta ${store.state.petName}.` },
+    const junk = (it.effect?.weight ?? 0) > 0;
+    const card = h('button', { class: `food ${junk ? 'junk' : ''}`, role: 'listitem', 'aria-label': `${it.name}, quedan ${n}. Arrástrala hasta ${store.state.petName}.` },
       h('span', { class: 'food-icon', html: FOOD_ICON[id] ?? '' }),
       h('span', { class: 'food-count' }, `×${n}`),
     );
@@ -302,8 +317,15 @@ function feed(id: string) {
     if (e.hunger) st.needs.hunger = Math.min(100, st.needs.hunger + e.hunger);
     if (e.fun) st.needs.fun = Math.min(100, st.needs.fun + e.fun);
     if (e.health) st.health = Math.min(100, st.health + e.health);
+    if (e.weight) addWeight(st, e.weight);
     st.xp += 1;
   });
+  const before = weightStage(s.weight - (e.weight ?? 0));
+  const after = weightStage(store.state.weight);
+  if (after !== before) {
+    const name = store.state.petName;
+    window.setTimeout(() => toast(after > before ? `${name} está ${WEIGHT_STAGES[after].name.toLowerCase()}… ¡menos comida basura!` : `¡${name} vuelve a estar ${WEIGHT_STAGES[after].name.toLowerCase()}!`, after > before ? 'warn' : 'ok'), 1500);
+  }
   store.persist();
   pet.play('eat');
   sfx.eat();
@@ -565,6 +587,7 @@ function refresh() {
   pet.mood = computeMood(s);
   pet.animation = s.sleeping ? 'sleep' : computeMood(s) === 'sad' || computeMood(s) === 'sick' ? 'sad' : 'idle';
   pet.setDirt((60 - s.needs.hygiene) / 60);
+  pet.setFat(fatness(s.weight));
   stage.classList.toggle('is-night', s.sleeping);
   syncMusic();
   const bgImg = s.equipped.bg ? BACKGROUNDS[s.equipped.bg] : '';
@@ -680,74 +703,137 @@ window.addEventListener('pointerdown', () => {
 }, { capture: true });
 
 // ---------------- Pelota (sala de juegos) ----------------
+// Vive en su propia capa por encima de la mascota (antes quedaba detrás y no se
+// podía volver a coger). La mascota es un óvalo sólido: la pelota rebota en ella
+// en vez de quedarse metida dentro.
 const ball = (() => {
   const R = 24;
-  const el = h('button', { class: 'ball', 'aria-label': 'Pelota: lánzala hacia tu mascota', html: ICON.ball });
+  const GAMES_IDX = ROOMS.findIndex((r) => r.id === 'games');
+  const el = h('button', { class: 'ball', 'aria-label': 'Pelota: arrástrala y lánzala, o tócala para chutarla hacia tu mascota', html: ICON.ball });
   const shadow = h('div', { class: 'ball-shadow', 'aria-hidden': 'true' });
-  roomEls.games.append(shadow, el);
-  let x = 0, y = 0, vx = 0, vy = 0;
+  const layer = h('div', { class: 'ball-layer' }, shadow, el);
+  stage.append(layer);
+
+  let x = 0, y = 0, vx = 0, vy = 0, angle = 0;
   let placed = false;
   let raf = 0;
   let last = 0;
   let dragging = false;
   let hitCooldown = 0;
-  const floor = () => roomEls.games.clientHeight * 0.9;
-  const draw = () => {
-    el.style.transform = `translate(${(x - R).toFixed(1)}px, ${(y - R).toFixed(1)}px) rotate(${(x * 2.4).toFixed(0)}deg)`;
-    const hgt = Math.max(0, floor() - y);
-    shadow.style.transform = `translate(${(x - R).toFixed(1)}px, ${(floor() + R * 0.55).toFixed(1)}px) scale(${Math.max(0.4, 1 - hgt / 400).toFixed(2)})`;
-    shadow.style.opacity = String(Math.max(0.2, 1 - hgt / 400));
+  let juggles = 0;
+  let rest = 0;
+  const W = () => stage.clientWidth;
+  const floor = () => stage.clientHeight * 0.9;
+  const inGames = () => room === GAMES_IDX;
+
+  /** La capa sigue a la sala de juegos al deslizar entre habitaciones. */
+  const follow = (p: number) => {
+    layer.style.transform = `translateX(${((GAMES_IDX - p) * 100).toFixed(3)}%)`;
+    layer.style.visibility = Math.abs(GAMES_IDX - p) < 1 ? 'visible' : 'hidden';
   };
+
+  const draw = () => {
+    el.style.transform = `translate(${(x - R).toFixed(1)}px, ${(y - R).toFixed(1)}px) rotate(${angle.toFixed(1)}deg)`;
+    const hgt = Math.max(0, floor() - y);
+    const k = Math.max(0.35, 1 - hgt / 380);
+    shadow.style.transform = `translate(${(x - R).toFixed(1)}px, ${(floor() + R * 0.62).toFixed(1)}px) scale(${k.toFixed(2)})`;
+    shadow.style.opacity = String(Math.max(0.15, k));
+  };
+
   const place = () => {
-    if (placed || !roomEls.games.clientWidth) return;
+    if (placed || !W()) return;
     placed = true;
-    x = roomEls.games.clientWidth * 0.8;
+    x = W() * 0.84;
     y = floor();
     draw();
   };
-  const step = (now: number) => {
-    const dt = Math.min(0.033, (now - last) / 1000 || 0.016);
-    last = now;
-    const w = roomEls.games.clientWidth;
-    const fl = floor();
-    if (!dragging) {
-      vy += 2000 * dt;
-      x += vx * dt;
-      y += vy * dt;
-      if (y > fl) {
-        y = fl;
-        if (Math.abs(vy) > 120) sfx.bounce(Math.min(1, Math.abs(vy) / 1400));
-        vy = -vy * 0.62;
-        vx *= 0.86;
-        if (Math.abs(vy) < 60) vy = 0;
-      }
-      if (x < R) { x = R; vx = Math.abs(vx) * 0.7; }
-      if (x > w - R) { x = w - R; vx = -Math.abs(vx) * 0.7; }
-      if (y >= fl && vy === 0) vx *= Math.pow(0.25, dt);
+
+  /** Óvalo de la mascota en coordenadas del escenario. */
+  const petOval = () => {
+    const sr = stage.getBoundingClientRect();
+    const c = pet.toScreen(150, 152);
+    const e = pet.toScreen(282, 250);
+    return { cx: c.x - sr.left, cy: c.y - sr.top, ax: Math.max(20, e.x - c.x) * 0.98, ay: Math.max(20, e.y - c.y) };
+  };
+
+  const collidePet = () => {
+    if (!inGames()) return;
+    const o = petOval();
+    const A = o.ax + R * 0.8, B = o.ay + R * 0.8;
+    const dx = x - o.cx, dy = y - o.cy;
+    const d = (dx * dx) / (A * A) + (dy * dy) / (B * B);
+    if (d >= 1) return;
+    // empujar fuera del óvalo
+    const k = 1 / Math.sqrt(Math.max(d, 1e-4));
+    x = o.cx + dx * k;
+    y = Math.min(floor(), o.cy + dy * k);
+    let nx = dx / (A * A), ny = dy / (B * B);
+    const nl = Math.hypot(nx, ny) || 1;
+    nx /= nl; ny /= nl;
+    const vn = vx * nx + vy * ny;
+    const speed = Math.hypot(vx, vy);
+    if (vn < 0) {
+      vx -= 1.75 * vn * nx;
+      vy -= 1.75 * vn * ny;
     }
-    // choque con la mascota
-    const r = roomEls.games.getBoundingClientRect();
-    const cx = r.left + x, cy = r.top + y;
-    hitCooldown -= dt;
-    if (!dragging && ROOMS[room].id === 'games' && hitCooldown <= 0 && Math.hypot(vx, vy) > 250 && pet.hitBody(cx, cy, -10)) {
-      hitCooldown = 0.6;
-      const p = pet.toScreen(150, 150);
-      const dir = Math.sign(cx - p.x) || 1;
-      vx = dir * Math.max(220, Math.abs(vx) * 0.6);
-      vy = -Math.max(500, Math.abs(vy) * 0.5);
+    // si llega con fuerza, Scuffy la devuelve con la cabeza o la barriga
+    if (speed > 260 && hitCooldown <= 0) {
+      hitCooldown = 0.5;
+      // devuelve la pelota con un toque, pero no la malabarea para siempre
+      if (juggles < 2) vy = Math.min(vy, -420 - Math.random() * 200);
+      juggles++;
+      vx += nx * 160;
       if (store.state.sleeping) pet.react('angry', 1000);
       else {
-        pet.play(Math.random() < 0.5 ? 'surprise' : 'joy');
+        pet.play(Math.random() < 0.5 ? 'joy' : 'surprise');
         store.update((s) => {
           s.stats.ball++;
           s.needs.fun = Math.min(100, s.needs.fun + 2);
+          addWeight(s, -0.3);
         });
       }
       sfx.boing();
+    } else if (ny < -0.6 && Math.abs(vy) < 80) {
+      // apoyada encima: que ruede hacia un lado en vez de quedarse quieta
+      vx += (nx >= 0 ? 1 : -1) * 120;
     }
-    if (Math.hypot(vx, vy) > 40) pet.lookAt(cx, cy);
+  };
+
+  const step = (now: number) => {
+    const dt = Math.min(0.033, (now - last) / 1000 || 0.016);
+    last = now;
+    const w = W();
+    const fl = floor();
+    hitCooldown -= dt;
+    if (!dragging) {
+      vy += 2100 * dt;
+      x += vx * dt;
+      y += vy * dt;
+      if (y >= fl) {
+        y = fl;
+        juggles = 0;
+        if (vy > 140) sfx.bounce(Math.min(1, vy / 1400));
+        vy = vy > 90 ? -vy * 0.6 : 0;
+        vx *= 0.88;
+      }
+      if (y < R) { y = R; vy = Math.abs(vy) * 0.5; }
+      if (x < R) { x = R; vx = Math.abs(vx) * 0.72; if (Math.abs(vx) > 120) sfx.bounce(0.3); }
+      if (x > w - R) { x = w - R; vx = -Math.abs(vx) * 0.72; if (Math.abs(vx) > 120) sfx.bounce(0.3); }
+      collidePet();
+      if (y >= fl && vy === 0) {
+        vx *= Math.pow(0.35, dt); // rozamiento al rodar
+        if (Math.abs(vx) < 6) vx = 0;
+      }
+      angle += (vx * dt * 180) / (Math.PI * R);
+    }
+    if (inGames() && Math.hypot(vx, vy) > 60) {
+      const sr = stage.getBoundingClientRect();
+      pet.lookAt(sr.left + x, sr.top + y);
+    }
     draw();
-    if (dragging || Math.abs(vx) > 3 || vy !== 0 || y < fl) raf = requestAnimationFrame(step);
+    const moving = dragging || vx !== 0 || vy !== 0 || y < fl;
+    rest = moving ? 0 : rest + dt;
+    if (moving || rest < 0.1) raf = requestAnimationFrame(step);
     else raf = 0;
   };
   const run = () => {
@@ -756,61 +842,83 @@ const ball = (() => {
       raf = requestAnimationFrame(step);
     }
   };
+
   const vt = new VelocityTracker();
   let grab = { x: 0, y: 0 };
   let moved = 0;
+  let pid = -1;
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (dragging) return;
     place();
     sfx.unlock();
     dragging = true;
+    pid = e.pointerId;
     moved = 0;
-    const r = roomEls.games.getBoundingClientRect();
-    grab = { x: e.clientX - r.left - x, y: e.clientY - r.top - y };
+    vx = vy = 0;
+    const sr = stage.getBoundingClientRect();
+    grab = { x: e.clientX - sr.left - x, y: e.clientY - sr.top - y };
     vt.reset();
     vt.add(e.clientX, e.clientY);
-    el.setPointerCapture(e.pointerId);
+    try { el.setPointerCapture(e.pointerId); } catch { /* sin captura: seguimos igual */ }
+    el.classList.add('held');
     run();
   });
   el.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const r = roomEls.games.getBoundingClientRect();
-    const nx = e.clientX - r.left - grab.x, ny = Math.min(floor(), e.clientY - r.top - grab.y);
+    if (!dragging || e.pointerId !== pid) return;
+    e.stopPropagation();
+    const sr = stage.getBoundingClientRect();
+    const nx = Math.max(R, Math.min(W() - R, e.clientX - sr.left - grab.x));
+    const ny = Math.max(R, Math.min(floor(), e.clientY - sr.top - grab.y));
     moved += Math.hypot(nx - x, ny - y);
+    angle += (nx - x) * 1.2;
     x = nx;
     y = ny;
     vt.add(e.clientX, e.clientY);
   });
-  const release = () => {
-    if (!dragging) return;
+  const release = (e: PointerEvent) => {
+    if (!dragging || e.pointerId !== pid) return;
+    e.stopPropagation();
     dragging = false;
-    const v = vt.velocity();
+    pid = -1;
+    el.classList.remove('held');
     if (moved < 6) kick();
     else {
-      vx = Math.max(-2200, Math.min(2200, v.x));
-      vy = Math.max(-2200, Math.min(2200, v.y));
+      const v = vt.velocity();
+      vx = Math.max(-2600, Math.min(2600, v.x * 1.1));
+      vy = Math.max(-2600, Math.min(2600, v.y * 1.1));
     }
     run();
   };
   el.addEventListener('pointerup', release);
   el.addEventListener('pointercancel', release);
+  el.addEventListener('lostpointercapture', (e) => release(e));
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       kick();
     }
   });
+  window.addEventListener('resize', () => {
+    x = Math.max(R, Math.min(W() - R, x));
+    y = Math.min(floor(), y);
+    draw();
+    run();
+  });
+
+  /** Chut suave en parábola que cae sobre la mascota. */
   function kick() {
     place();
-    const p = pet.toScreen(150, 170);
-    const r = roomEls.games.getBoundingClientRect();
-    const dx = p.x - r.left - x;
-    vx = Math.sign(dx || -1) * (500 + Math.random() * 250);
-    vy = -(650 + Math.random() * 300);
+    const o = petOval();
+    const tx = o.cx + (Math.random() - 0.5) * o.ax * 0.6;
+    const ty = o.cy - o.ay * 0.7;
+    const T = 0.7 + Math.random() * 0.15;
+    vx = (tx - x) / T;
+    vy = (ty - y - 0.5 * 2100 * T * T) / T;
     run();
   }
-  return { kick, place };
+  return { kick, place, follow };
 })();
 
 // ---------------- Mensajes de ayuda ----------------
@@ -885,6 +993,8 @@ renderControls();
 renderRoomChrome();
 updateSky();
 window.setInterval(updateSky, 30_000);
+ballFollow = ball.follow;
+ball.follow(pos.value);
 requestAnimationFrame(() => ball.place());
 if (!store.state.tutorialDone) window.setTimeout(() => runTutorial(tutorialSteps(), finishTutorial), 400);
 else window.setTimeout(checkDaily, 600);

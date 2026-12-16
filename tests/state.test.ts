@@ -169,3 +169,29 @@ describe('logros', () => {
     expect(s.equipped.hand).toBeNull();
   });
 });
+
+describe('peso', () => {
+  it('la comida basura engorda y el tiempo y los juegos adelgazan', async () => {
+    const { createInitialState, addWeight, applyElapsed, registerPlay, weightStage, fatness, WEIGHT_START } = await import('../src/state');
+    const s = createInitialState(0);
+    expect(s.weight).toBe(WEIGHT_START);
+    expect(weightStage(s.weight)).toBe(0);
+    for (let i = 0; i < 10; i++) addWeight(s, 7);
+    expect(weightStage(s.weight)).toBe(3);
+    expect(fatness(s.weight)).toBeGreaterThan(0.9);
+    expect(fatness(100)).toBe(1);
+    const w = s.weight;
+    applyElapsed(s, 3600000);
+    expect(s.weight).toBeLessThan(w);
+    const w2 = s.weight;
+    registerPlay(s, 'fruits', 0);
+    expect(s.weight).toBe(w2 - 1);
+    addWeight(s, -500);
+    expect(s.weight).toBe(0);
+  });
+  it('las partidas antiguas empiezan con el peso inicial', async () => {
+    const { migrate, WEIGHT_START } = await import('../src/state');
+    expect(migrate({ coins: 3 }).weight).toBe(WEIGHT_START);
+    expect(migrate({ weight: 999 }).weight).toBe(100);
+  });
+});

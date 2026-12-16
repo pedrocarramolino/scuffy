@@ -53,6 +53,8 @@ export interface GameState {
   /** Minijuegos jugados alguna vez. */
   played: string[];
   tutorialDone: boolean;
+  /** Peso 0..100: la comida basura lo sube; comer sano, jugar y el tiempo lo bajan. */
+  weight: number;
 }
 
 export interface Stats {
@@ -100,7 +102,34 @@ export function createInitialState(now = Date.now()): GameState {
     achievements: [],
     played: [],
     tutorialDone: false,
+    weight: WEIGHT_START,
   };
+}
+
+// ---------------- Peso ----------------
+export const WEIGHT_START = 15;
+/** Lo que adelgaza solo por hora despierto. */
+export const WEIGHT_LOSS_PER_HOUR = 0.8;
+export const WEIGHT_STAGES = [
+  { min: 0, name: 'En forma' },
+  { min: 35, name: 'Rellenito' },
+  { min: 60, name: 'Gordito' },
+  { min: 80, name: 'Muy gordito' },
+] as const;
+
+export function weightStage(w: number) {
+  let i = 0;
+  for (let k = 0; k < WEIGHT_STAGES.length; k++) if (w >= WEIGHT_STAGES[k].min) i = k;
+  return i;
+}
+
+/** Cuánto se le nota (0 a 1) a partir del peso. */
+export function fatness(w: number) {
+  return Math.max(0, Math.min(1, (w - 25) / 65));
+}
+
+export function addWeight(state: GameState, delta: number) {
+  state.weight = clamp(state.weight + delta);
 }
 
 export function dayKey(ts: number) {
@@ -150,6 +179,7 @@ export function migrate(raw: unknown, now = Date.now()): GameState {
     played: Array.isArray(r.played) ? [...new Set(r.played.map(String))] : [...new Set([...Object.keys(r.records ?? {}), ...(Array.isArray(r.recent) ? r.recent.map(String) : [])])],
     // Partidas que ya existían antes del tutorial no lo vuelven a ver.
     tutorialDone: typeof r.tutorialDone === 'boolean' ? r.tutorialDone : true,
+    weight: clamp(Number(r.weight ?? WEIGHT_START)),
     v: SCHEMA_VERSION,
   };
   if (!s.inventory.includes(s.equipped.skin)) s.equipped.skin = 'skin-original';
@@ -219,7 +249,11 @@ function step(state: GameState, h: number, factor: number) {
   n.hunger = clamp(n.hunger - DECAY.hunger * h * slow);
   n.hygiene = clamp(n.hygiene - DECAY.hygiene * h * slow);
   n.fun = clamp(n.fun - DECAY.fun * h * slow);
-  n.energy = clamp(state.sleeping ? n.energy + SLEEP_ENERGY_PER_HOUR * h : n.energy - DECAY.energy * h * factor);
+  // Cuanto más gordito, antes se cansa.
+  const heavy = state.weight >= 80 ? 1.45 : state.weight >= 60 ? 1.2 : 1;
+  n.energy = clamp(state.sleeping ? n.energy + SLEEP_ENERGY_PER_HOUR * h : n.energy - DECAY.energy * h * factor * heavy);
+  if (!state.sleeping) state.weight = clamp(state.weight - WEIGHT_LOSS_PER_HOUR * h * factor);
+  if (state.weight >= 85) state.health = clamp(state.health - 1.5 * h * factor);
   if (n.hunger <= 0 || n.hygiene <= 0) state.health = clamp(state.health - 10 * h * factor);
   else if (n.hunger > 30 && n.hygiene > 30) state.health = clamp(state.health + 3 * h);
 }
@@ -321,4 +355,6 @@ export function registerPlay(state: GameState, gameId: string, now = Date.now())
   state.recent = [gameId, ...state.recent.filter((g) => g !== gameId)].slice(0, 6);
   if (!state.played.includes(gameId)) state.played.push(gameId);
   state.stats.games++;
+  // moverse adelgaza un poco
+  addWeight(state, -1);
 }

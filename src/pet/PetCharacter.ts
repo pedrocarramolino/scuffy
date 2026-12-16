@@ -41,6 +41,8 @@ export interface PetOptions {
   /** Sin bucle de animación (miniaturas). */
   static?: boolean;
   label?: string;
+  /** Lo gordito que está: 0 (normal) … 1 (muy gordito). */
+  fat?: number;
 }
 
 type Brow = 'none' | 'angry' | 'sad' | 'raised' | 'sly';
@@ -178,6 +180,7 @@ export class PetCharacter {
     this._mood = opts.mood ?? 'normal';
     this.base = opts.animation && CONTINUOUS.has(opts.animation) ? opts.animation : 'idle';
     this.isStatic = !!opts.static;
+    this.fat = this.fatTarget = Math.max(0, Math.min(1, opts.fat ?? 0));
     this.el = this.build(opts.label ?? 'Scuffy');
     if (opts.size !== undefined) this.el.style.width = typeof opts.size === 'number' ? `${opts.size}px` : opts.size;
     this.setEquipped({ ...this.equipped, ...opts.equipped });
@@ -311,6 +314,17 @@ export class PetCharacter {
   }
 
   /** Nivel de suciedad 0..1 */
+  /** 0 = normal, 1 = muy gordito: más ancho y barrigón, con la cara igual de redonda. */
+  setFat(f: number) {
+    this.fatTarget = Math.max(0, Math.min(1, Number.isFinite(f) ? f : 0));
+    if (this.isStatic || this.reduced) {
+      this.fat = this.fatTarget;
+      this.applyTransforms();
+    }
+  }
+  private fat = 0;
+  private fatTarget = 0;
+
   setDirt(level: number) {
     const n = Math.round(Math.max(0, Math.min(1, level)) * DIRT_SPOTS.length);
     const spots = this.q.dirt.children;
@@ -484,7 +498,7 @@ export class PetCharacter {
     </g>
     <path d="${BODY}" fill="url(#${p}-fur)"/>
     <g clip-path="url(#${p}-body)">
-      <ellipse cx="${BELLY.cx}" cy="${BELLY.cy}" rx="${BELLY.rx}" ry="${BELLY.ry}" style="fill:var(--belly)"/>
+      <ellipse data-q="bellyA" cx="${BELLY.cx}" cy="${BELLY.cy}" rx="${BELLY.rx}" ry="${BELLY.ry}" style="fill:var(--belly)"/>
       <ellipse cx="108" cy="86" rx="52" ry="22" transform="rotate(-22 108 86)" fill="#fff" opacity=".13"/>
       <g data-q="galaxy" class="pet-galaxy">
         <circle cx="70" cy="120" r="3" fill="#fff"/><circle cx="236" cy="112" r="2.5" fill="#fff"/>
@@ -501,14 +515,17 @@ export class PetCharacter {
       <ellipse cx="${MASK_L.cx}" cy="${MASK_L.cy}" rx="${MASK_L.rx}" ry="${MASK_L.ry}" transform="rotate(${MASK_L.rot} ${MASK_L.cx} ${MASK_L.cy})"/>
       <ellipse cx="${MASK_L.cx}" cy="${MASK_L.cy}" rx="${MASK_L.rx}" ry="${MASK_L.ry}" transform="${MIRROR} rotate(${MASK_L.rot} ${MASK_L.cx} ${MASK_L.cy})"/>
     </g>
-    <g clip-path="url(#${p}-body)"><path d="${MUZZLE}" style="fill:var(--belly);fill:color-mix(in srgb, var(--belly) 80%, var(--fur))"/><ellipse cx="${BELLY.cx}" cy="${BELLY.cy}" rx="${BELLY.rx}" ry="${BELLY.ry}" style="fill:var(--belly)"/></g>
+    <g clip-path="url(#${p}-body)"><path d="${MUZZLE}" style="fill:var(--belly);fill:color-mix(in srgb, var(--belly) 80%, var(--fur))"/><ellipse data-q="bellyB" cx="${BELLY.cx}" cy="${BELLY.cy}" rx="${BELLY.rx}" ry="${BELLY.ry}" style="fill:var(--belly)"/></g>
     <g data-q="blush" fill="#F29C9C" opacity=".6" style="display:none">
       <ellipse cx="80" cy="178" rx="14" ry="7"/><ellipse cx="220" cy="178" rx="14" ry="7"/>
     </g>
+    <g data-q="face">
     ${eye('L', EYE_L.cx, EYE_L.cy)}
     ${eye('R', EYE_R.cx, EYE_R.cy)}
     <g data-q="brows"><path data-q="browL" class="ln" style="stroke-width:5.5"/><path data-q="browR" class="ln" style="stroke-width:5.5" transform="${MIRROR}"/></g>
     <g data-q="mouth"></g>
+    <path data-q="chin" d="M128 182 Q150 192 172 182" fill="none" stroke="${OUTLINE}" stroke-width="3" stroke-linecap="round" opacity="0" style="stroke-opacity:.35"/>
+    </g>
     <g data-q="foam" class="pet-foam"></g>
     <g data-q="accNeck"></g>
     <g data-q="accHand"></g>
@@ -657,6 +674,10 @@ export class PetCharacter {
 
     if (this.oneShot && this.t > this.oneShotUntil) this.oneShot = null;
     this.renderFace();
+    if (this.fat !== this.fatTarget) {
+      this.fat += (this.fatTarget - this.fat) * Math.min(1, dt * 2.5);
+      if (Math.abs(this.fat - this.fatTarget) < 0.002) this.fat = this.fatTarget;
+    }
 
     const anim = this.oneShot ?? this.base;
     const sleeping = this.effectiveMood() === 'sleeping' || anim === 'sleep';
@@ -728,14 +749,23 @@ export class PetCharacter {
       }
     }
     const y = this.hop.y + this.sp.y.value;
-    const sx = this.sp.sx.value * ox;
-    const sy = this.sp.sy.value * oy;
+    // Gordito: más ancho, un pelín más bajo y algo más pequeño para que quepa.
+    const wide = 1 + 0.3 * this.fat;
+    const k = 1 / (1 + 0.15 * this.fat);
+    const sx = this.sp.sx.value * ox * wide * k;
+    const sy = this.sp.sy.value * oy * (1 - 0.06 * this.fat) * k;
+    this.q.chin.setAttribute('opacity', Math.max(0, (this.fat - 0.35) / 0.4).toFixed(2));
+    const unwide = `translate(150 0) scale(${(1 / wide).toFixed(4)} 1) translate(-150 0)`;
+    this.q.face.setAttribute('transform', unwide);
+    this.q.accFace.setAttribute('transform', unwide);
+    const belly = 1 + 0.3 * this.fat;
+    for (const b of [this.q.bellyA, this.q.bellyB]) b.setAttribute('ry', (BELLY.ry * belly).toFixed(1));
     const rot = this.sp.rot.value;
     this.q.squash.setAttribute(
       'transform',
       `translate(0 ${y.toFixed(2)}) translate(150 250) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-150 -250)`,
     );
-    const sh = Math.max(0.55, 1 + y / 260);
+    const sh = Math.max(0.55, 1 + y / 260) * wide * k;
     this.q.shadow.setAttribute('transform', `translate(150 254) scale(${sh.toFixed(3)} 1) translate(-150 -254)`);
     const wagging = this.t < this.wagUntil || anim === 'joy';
     const wag = this.reduced || this.isStatic ? 0 : wagging ? Math.sin(this.t * 18) * 14 : Math.sin(this.t * 2.2) * 3;

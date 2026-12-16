@@ -125,6 +125,7 @@ svg { display: block; }
 .dock-btn.on { background: #FFD95A; transform: translateY(-4px); box-shadow: 0 4px 0 var(--ink); }
 
 /* ---------- Mascota: efectos ---------- */
+.pet-svg { overflow: visible; }
 .pet-svg .ln { fill: none; stroke: #291D19; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 .fx-zz text { animation: zz 2.4s ease-in-out infinite; }
 .fx-zz text:nth-child(2) { animation-delay: .6s; }
@@ -283,6 +284,9 @@ svg { display: block; }
 .is-night .lamp { opacity: 0; }
 
 /* ---------- Pelota ---------- */
+.ball-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; will-change: transform; }
+.ball-layer .ball { pointer-events: auto; }
+.ball.held { cursor: grabbing; filter: drop-shadow(0 10px 10px rgba(41,29,25,.25)); }
 .ball { position: absolute; left: 0; top: 0; width: 48px; height: 48px; padding: 0; border: 0; background: none; z-index: 3; touch-action: none; cursor: grab; will-change: transform; }
 .ball svg { width: 100%; height: 100%; }
 .ball-shadow { position: absolute; left: 0; top: 0; width: 48px; height: 10px; border-radius: 50%; background: rgba(41,29,25,.22); pointer-events: none; transform-origin: center; }

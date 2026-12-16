@@ -74,6 +74,7 @@ export function openShop(start: Category = 'skin', onChange?: () => void) {
       itemPreview(it),
       h('div', { class: 'item-name' }, it.name),
       it.effect ? h('div', { class: 'item-effect' }, effectText(it)) : null,
+      it.effect?.weight ? h('div', { class: `tag ${it.effect.weight > 0 ? 'junk' : 'healthy'}` }, it.effect.weight > 0 ? 'Engorda' : 'Sana') : null,
       count ? h('div', { class: 'badge' }, `×${count}`) : null,
       btn,
     );

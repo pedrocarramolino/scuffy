@@ -6,7 +6,8 @@ export interface Item {
   category: Category;
   price: number;
   level?: number;
-  effect?: { hunger?: number; fun?: number; health?: number };
+  /** weight > 0: comida basura que engorda; < 0: comida sana que adelgaza un poco. */
+  effect?: { hunger?: number; fun?: number; health?: number; weight?: number };
 }
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -54,14 +55,34 @@ export const ITEMS: Item[] = [
   { id: 'bg-bosque', name: 'Bosque', category: 'bg', price: 150 },
   { id: 'bg-espacio', name: 'Espacio', category: 'bg', price: 400 },
 
-  { id: 'food-manzana', name: 'Manzana', category: 'food', price: 3, effect: { hunger: 10 } },
-  { id: 'food-zanahoria', name: 'Zanahoria', category: 'food', price: 4, effect: { hunger: 12 } },
+  // Sana: llena menos, cuida la salud y ayuda a adelgazar.
+  { id: 'food-manzana', name: 'Manzana', category: 'food', price: 3, effect: { hunger: 10, health: 1, weight: -1 } },
+  { id: 'food-platano', name: 'Plátano', category: 'food', price: 3, effect: { hunger: 11, weight: -1 } },
+  { id: 'food-fresas', name: 'Fresas', category: 'food', price: 5, effect: { hunger: 9, fun: 2, health: 1, weight: -1 } },
+  { id: 'food-uvas', name: 'Uvas', category: 'food', price: 5, effect: { hunger: 10, health: 1, weight: -1 } },
+  { id: 'food-sandia', name: 'Sandía', category: 'food', price: 6, effect: { hunger: 12, fun: 3, weight: -1 } },
+  { id: 'food-zanahoria', name: 'Zanahoria', category: 'food', price: 4, effect: { hunger: 12, health: 1, weight: -1 } },
+  { id: 'food-brocoli', name: 'Brócoli', category: 'food', price: 5, effect: { hunger: 12, health: 3, weight: -2 } },
+  { id: 'food-ensalada', name: 'Ensalada', category: 'food', price: 9, effect: { hunger: 20, health: 4, weight: -3 } },
   { id: 'food-leche', name: 'Leche', category: 'food', price: 5, effect: { hunger: 12, health: 3 } },
+  { id: 'food-huevo', name: 'Huevo frito', category: 'food', price: 6, effect: { hunger: 16 } },
+  { id: 'food-sopa', name: 'Sopa', category: 'food', price: 8, effect: { hunger: 22, health: 3, weight: -1 } },
+  { id: 'food-pescado', name: 'Pescado', category: 'food', price: 10, effect: { hunger: 26, health: 2 } },
+  { id: 'food-sushi', name: 'Sushi', category: 'food', price: 14, effect: { hunger: 26, fun: 4, health: 2 } },
   { id: 'food-bocadillo', name: 'Bocadillo', category: 'food', price: 8, effect: { hunger: 22 } },
-  { id: 'food-helado', name: 'Helado', category: 'food', price: 9, effect: { hunger: 14, fun: 6 } },
-  { id: 'food-pescado', name: 'Pescado', category: 'food', price: 10, effect: { hunger: 26 } },
-  { id: 'food-pizza', name: 'Pizza', category: 'food', price: 12, effect: { hunger: 32 } },
-  { id: 'food-tarta', name: 'Tarta', category: 'food', price: 18, effect: { hunger: 28, fun: 10 } },
+  { id: 'food-espaguetis', name: 'Espaguetis', category: 'food', price: 11, effect: { hunger: 30, weight: 1 } },
+  // Basura: llena mucho y divierte, pero engorda.
+  { id: 'food-galleta', name: 'Galleta', category: 'food', price: 3, effect: { hunger: 8, fun: 3, weight: 2 } },
+  { id: 'food-chuches', name: 'Chuches', category: 'food', price: 4, effect: { hunger: 5, fun: 7, weight: 3 } },
+  { id: 'food-donut', name: 'Dónut', category: 'food', price: 6, effect: { hunger: 14, fun: 6, weight: 4 } },
+  { id: 'food-palomitas', name: 'Palomitas', category: 'food', price: 6, effect: { hunger: 12, fun: 6, weight: 3 } },
+  { id: 'food-refresco', name: 'Refresco', category: 'food', price: 5, effect: { hunger: 6, fun: 6, weight: 4 } },
+  { id: 'food-helado', name: 'Helado', category: 'food', price: 9, effect: { hunger: 14, fun: 8, weight: 4 } },
+  { id: 'food-patatas', name: 'Patatas fritas', category: 'food', price: 8, effect: { hunger: 20, fun: 5, weight: 5 } },
+  { id: 'food-perrito', name: 'Perrito caliente', category: 'food', price: 10, effect: { hunger: 26, fun: 4, weight: 5 } },
+  { id: 'food-pizza', name: 'Pizza', category: 'food', price: 12, effect: { hunger: 32, fun: 5, weight: 6 } },
+  { id: 'food-hamburguesa', name: 'Hamburguesa', category: 'food', price: 13, effect: { hunger: 36, fun: 5, weight: 7 } },
+  { id: 'food-tarta', name: 'Tarta', category: 'food', price: 18, effect: { hunger: 28, fun: 12, weight: 7 } },
   { id: 'food-medicina', name: 'Medicina', category: 'food', price: 20, effect: { health: 60 } },
 ];
 
