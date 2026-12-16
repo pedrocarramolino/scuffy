@@ -15,6 +15,7 @@ export const ICON = {
   ball: S('<circle cx="24" cy="24" r="17" fill="#fff"/><path d="M24 7 a17 17 0 0 1 0 34 a9 17 0 0 1 0 -34z" fill="#E85A4F"/><path d="M7.5 20 q16.5 5 33 0"/>'),
   gear: S('<circle cx="24" cy="24" r="7"/><path d="M24 4 v7 M24 37 v7 M4 24 h7 M37 24 h7 M10 10 l5 5 M33 33 l5 5 M38 10 l-5 5 M15 33 l-5 5"/>'),
   pencil: S('<path d="M10 38 l2 -9 20 -20 7 7 -20 20z" fill="#FFE07A"/><path d="M28 13 l7 7"/>'),
+  door: S('<path d="M12 42 V8 a3 3 0 0 1 3 -3 h18 a3 3 0 0 1 3 3 V42" fill="#B9E3A8"/><path d="M6 42 h36"/><circle cx="29" cy="25" r="2" fill="#291D19"/><path d="M18 12 h12 v8 h-12z" fill="#CDEEFB"/>'),
   lock: S('<rect x="11" y="21" width="26" height="20" rx="5" fill="#E9E2DA"/><path d="M16 21 v-6 a8 8 0 0 1 16 0 v6"/>'),
   left: S('<path d="M30 10 L16 24 30 38"/>'),
   right: S('<path d="M18 10 L32 24 18 38"/>'),

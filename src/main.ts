@@ -1,3 +1,5 @@
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/nunito';
 import './styles.css';
 import { PetCharacter, type Mood, type PetAnimation } from './pet/PetCharacter';
 import { store } from './store';
@@ -15,14 +17,15 @@ import { shake, Sheet, toast } from './ui/sheet';
 import { openAchievements, openDaily, openGameRoom, openSettings, openShop, openWardrobe } from './ui/panels';
 import { runTutorial } from './ui/tutorial';
 import { runGame } from './ui/gameRunner';
-import { BALL_SVG, BALLS, patioBack, patioFront, patioGeom, patioScenery, PATIO_UNLOCK, type BallKind } from './ui/patio';
+import { openPatio } from './ui/patio';
+import { getSkin } from './pet/skins';
 
 type RoomId = 'kitchen' | 'bath' | 'bedroom' | 'games' | 'shop';
 const ROOMS: { id: RoomId; name: string; short: string; icon: string }[] = [
   { id: 'kitchen', name: 'Cocina', short: 'Cocina', icon: ICON.food },
   { id: 'bath', name: 'Baño', short: 'Baño', icon: ICON.bath },
   { id: 'bedroom', name: 'Dormitorio', short: 'Dormir', icon: ICON.energy },
-  { id: 'games', name: 'Patio de juegos', short: 'Patio', icon: ICON.games },
+  { id: 'games', name: 'Sala de juegos', short: 'Juegos', icon: ICON.games },
   { id: 'shop', name: 'Tienda', short: 'Tienda', icon: ICON.cart },
 ];
 
@@ -57,7 +60,7 @@ for (const n of NEEDS) {
     html: `<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="ring-track"/><circle cx="22" cy="22" r="19" class="ring-fill" stroke-dasharray="${RING.toFixed(2)}" stroke-dashoffset="0"/></svg><span class="ring-icon">${n.icon}</span>`,
   });
   barEls[n.key] = bar;
-  bars.append(h('div', { class: 'need' }, bar, h('span', { class: 'need-label' }, n.label)));
+  bars.append(h('div', { class: 'need', title: n.label }, bar));
 }
 const header = h('header', { class: 'hud' },
   h('div', { class: 'hud-row' }, h('div', { class: 'who' }, nameEl, levelEl), coinsEl, trophyBtn, gearBtn),
@@ -86,7 +89,7 @@ let lastFoodSig = '';
 const fridgePanel = h('div', { class: 'fridge-panel', role: 'dialog', 'aria-label': 'Nevera' });
 const dock = h('nav', { class: 'dock', 'aria-label': 'Habitaciones' });
 const dockBtns = ROOMS.map((r, i) => {
-  const b = h('button', { class: 'dock-btn', 'aria-label': r.name, onclick: () => goTo(i) }, h('span', { class: 'dock-ico', html: r.icon }), h('span', { class: 'dock-label' }, r.short));
+  const b = h('button', { class: 'dock-btn', 'aria-label': r.name, onclick: () => goTo(i) }, h('span', { class: 'dock-ico', html: r.icon }));
   dock.append(b);
   return b;
 });
@@ -111,7 +114,6 @@ function goTo(i: number, velocity = 0) {
     if (ROOMS[room].id !== 'bedroom' && store.state.sleeping) setSleeping(false);
     if (ROOMS[room].id !== 'bath' && pet.foamCount) pet.clearFoam();
     renderControls();
-    if (ROOMS[room].id === 'games') ball.refresh();
   }
   renderRoomChrome();
 }
@@ -387,7 +389,7 @@ function feed(id: string) {
 function bathTools() {
   const name = store.state.petName;
   // Jabón: como la comida, se arrastra y se frota tú mismo sobre la mascota.
-  const soap = h('button', { class: 'tool', 'aria-label': `Jabón: arrástralo y frota a ${name}` }, h('span', { html: ICON.soap }), 'Jabón');
+  const soap = h('button', { class: 'tool', 'aria-label': `Jabón: arrástralo y frota a ${name}` }, h('span', { html: ICON.soap }));
   let foamed = 0;
   let last = { x: 0, y: 0 };
   draggable(soap, ICON.soap, {
@@ -415,7 +417,7 @@ function bathTools() {
     },
   });
   // Ducha de mano: el agua cae solo donde la pongas y aclara la espuma.
-  const shower = h('button', { class: 'tool', 'aria-label': `Ducha: arrástrala por encima de ${name} para aclararle` }, h('span', { html: ICON.shower }), 'Ducha');
+  const shower = h('button', { class: 'tool', 'aria-label': `Ducha: arrástrala por encima de ${name} para aclararle` }, h('span', { html: ICON.shower }));
   let rinsed = 0;
   let wet = 0;
   let lastSplash = 0;
@@ -472,9 +474,9 @@ function finishRinse(rinsed: number) {
 
 function bedTools() {
   const s = store.state;
-  const lamp = h('button', { class: `tool ${s.sleeping ? 'on' : ''}`, 'aria-pressed': String(s.sleeping), onclick: () => setSleeping(!store.state.sleeping) },
-    h('span', { html: ICON.lamp }), s.sleeping ? 'Encender luz' : 'Apagar luz');
-  return h('div', { class: 'tool-row' }, lamp, h('p', { class: 'muted small' }, s.sleeping ? 'Durmiendo… la energía sube.' : 'Apaga la luz para que duerma.'));
+  const lamp = h('button', { class: `tool ${s.sleeping ? 'on' : ''}`, 'aria-label': s.sleeping ? 'Encender la luz' : 'Apagar la luz', 'aria-pressed': String(s.sleeping), onclick: () => setSleeping(!store.state.sleeping) },
+    h('span', { html: ICON.lamp }));
+  return h('div', { class: 'tool-row' }, lamp);
 }
 
 function setSleeping(v: boolean) {
@@ -489,34 +491,31 @@ function setSleeping(v: boolean) {
 }
 
 function gameTools() {
-  const lv = levelFromXp(store.state.xp);
-  const balls = h('div', { class: 'ball-picker', role: 'radiogroup', 'aria-label': 'Pelota' },
-    ...BALLS.map((b) => {
-      const locked = b.level > lv;
-      const on = ball.kind() === b.id;
-      return h('button', {
-        class: `ball-pick${on ? ' on' : ''}${locked ? ' locked' : ''}`,
-        role: 'radio', 'aria-checked': String(on),
-        'aria-label': locked ? `${b.name} (nivel ${b.level})` : b.name,
-        html: locked ? `${BALL_SVG[b.id]}<b>${b.level}</b>` : BALL_SVG[b.id],
-        onclick: () => {
-          if (locked) return toast(`${b.name}: se desbloquea en el nivel ${b.level}`, 'warn');
-          ball.setKind(b.id);
-          sfx.pop();
-          renderControls();
-        },
+  return h('div', { class: 'tool-row' },
+    h('button', { class: 'btn primary big', 'aria-label': 'Minijuegos', onclick: () => openGameRoom(play) }, h('span', { html: ICON.games }), 'Jugar'),
+    h('button', { class: 'chip icon-chip', 'aria-label': 'Lanzar pelota', html: ICON.ball, onclick: () => ball.kick() }),
+    h('button', { class: 'btn patio-btn', 'aria-label': 'Salir al patio', onclick: () => goPatio() }, h('span', { html: ICON.door })),
+  );
+}
+
+function goPatio() {
+  sfx.tap();
+  openPatio({
+    level: levelFromXp(store.state.xp),
+    skin: getSkin(store.state.equipped.skin),
+    sky: () => sky,
+    sfx,
+    onScore: (what) => {
+      store.update((s) => {
+        if (what === 'basket') s.stats.baskets++;
+        else s.stats.goals++;
+        s.needs.fun = Math.min(100, s.needs.fun + 3);
+        addWeight(s, -0.2);
       });
-    }),
-  );
-  const shots: HTMLElement[] = [];
-  if (ball.hoopOn()) shots.push(h('button', { class: 'chip', onclick: () => ball.shoot('basket') }, 'Tirar a canasta'));
-  if (ball.goalOn()) shots.push(h('button', { class: 'chip', onclick: () => ball.shoot('goal') }, 'Chutar a puerta'));
-  if (!shots.length) shots.push(h('button', { class: 'chip', onclick: () => ball.kick() }, 'Lanzar pelota'));
-  return h('div', { class: 'tool-row games-tools' },
-    h('button', { class: 'btn primary big', onclick: () => openGameRoom(play) }, h('span', { html: ICON.games }), 'Minijuegos'),
-    balls,
-    ...shots,
-  );
+      checkAchievements();
+    },
+    onClose: () => { refresh(); syncMusic(); },
+  });
 }
 
 function tryPlay(g: (typeof GAMES)[number]) {
@@ -674,20 +673,18 @@ function refresh() {
 
 function renderRoomChrome() {
   roomTitle.textContent = ROOMS[room].name;
+  app.dataset.room = ROOMS[room].id;
   dockBtns.forEach((b, i) => {
     b.classList.toggle('on', i === room);
     b.setAttribute('aria-current', i === room ? 'page' : 'false');
   });
   prevBtn.disabled = room === 0;
   nextBtn.disabled = room === ROOMS.length - 1;
-  stage.classList.toggle('at-patio', ROOMS[room].id === 'games');
 }
 
 function levelUp(from: number, to: number) {
   if (to <= lastLevel && from !== lastLevel) return;
   lastLevel = to;
-  ball.refresh();
-  if (ROOMS[room].id === 'games') renderControls();
   sfx.levelUp();
   pet.play('joy');
   const newGames = GAMES.filter((g) => TIERS[g.tier].unlock > from && TIERS[g.tier].unlock <= to);
@@ -716,7 +713,7 @@ function decor(id: RoomId): string {
     case 'bedroom':
       return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><path d="M270 200 h120 v60 h-120z" fill="#B9A7F0" ${o}/><rect x="280" y="180" width="40" height="24" rx="10" fill="#fff" ${o}/></svg>`;
     case 'games':
-      return patioScenery();
+      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><rect x="20" y="60" width="110" height="10" fill="#C98650" ${o}/><circle cx="45" cy="48" r="12" fill="#E85A4F" ${o}/><rect x="70" y="36" width="24" height="24" fill="#4A90E2" ${o}/><path d="M110 60 l10 -26 10 26z" fill="#FFD95A" ${o}/></svg>`;
     case 'shop':
       return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><path d="M0 0 h400 v40 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0z" fill="#F27FA7" ${o}/><rect x="290" y="120" width="96" height="10" fill="#C98650" ${o}/><rect x="300" y="96" width="22" height="24" rx="4" fill="#FFD95A" ${o}/><rect x="330" y="90" width="22" height="30" rx="4" fill="#6EC1F0" ${o}/></svg>`;
   }
@@ -786,16 +783,11 @@ window.addEventListener('pointerdown', () => {
 const ball = (() => {
   const R = 24;
   const GAMES_IDX = ROOMS.findIndex((r) => r.id === 'games');
-  const el = h('button', { class: 'ball', 'aria-label': 'Pelota: arrástrala y lánzala, o tócala para chutarla hacia tu mascota' });
+  const el = h('button', { class: 'ball', 'aria-label': 'Pelota: arrástrala y lánzala, o tócala para chutarla hacia tu mascota', html: ICON.ball });
   const shadow = h('div', { class: 'ball-shadow', 'aria-hidden': 'true' });
-  const back = h('div', { class: 'patio-back', 'aria-hidden': 'true' });
-  const front = h('div', { class: 'patio-front', 'aria-hidden': 'true' });
-  const lockHoop = h('button', { class: 'patio-lock', onclick: () => toast(`La canasta se desbloquea en el nivel ${PATIO_UNLOCK.hoop}`, 'warn') });
-  const lockGoal = h('button', { class: 'patio-lock', onclick: () => toast(`La portería se desbloquea en el nivel ${PATIO_UNLOCK.goal}`, 'warn') });
-  const layer = h('div', { class: 'ball-layer' }, back, shadow, el, front, lockHoop, lockGoal);
+  const layer = h('div', { class: 'ball-layer' }, shadow, el);
   stage.append(layer);
 
-  let kind: BallKind = (localStorage.getItem('scuffy.ball') as BallKind) || 'ball';
   let x = 0, y = 0, vx = 0, vy = 0, angle = 0;
   let placed = false;
   let raf = 0;
@@ -804,55 +796,14 @@ const ball = (() => {
   let hitCooldown = 0;
   let juggles = 0;
   let rest = 0;
-  let geomKey = '';
-  let G = patioGeom(1, 1, 1, R);
-  let hoopOn = false, goalOn = false;
-  // marcador de la tanda: se reinicia al fallar
-  let thrown = false, scoredThisThrow = false, streak = 0;
-  let inGoal = false, goalTimer = 0;
-  let pendingShot: 'basket' | 'goal' | null = null;
-  let shotTries = 0;
-  let prevY = 0;
   const W = () => stage.clientWidth;
   const floor = () => stage.clientHeight * 0.9;
   const inGames = () => room === GAMES_IDX;
-  const lvl = () => levelFromXp(store.state.xp);
 
   /** La capa sigue a la sala de juegos al deslizar entre habitaciones. */
   const follow = (p: number) => {
     layer.style.transform = `translateX(${((GAMES_IDX - p) * 100).toFixed(3)}%)`;
     layer.style.visibility = Math.abs(GAMES_IDX - p) < 1 ? 'visible' : 'hidden';
-  };
-
-  const setKind = (k: BallKind) => {
-    kind = k;
-    localStorage.setItem('scuffy.ball', k);
-    el.innerHTML = BALL_SVG[k];
-    el.dataset.kind = k;
-  };
-  if (!BALLS.some((b) => b.id === kind && b.level <= lvl())) kind = 'ball';
-  setKind(kind);
-
-  /** Redibuja canasta y portería si cambia el tamaño o el nivel. */
-  const layout = () => {
-    const w = W(), hh = stage.clientHeight;
-    if (!w || !hh) return;
-    hoopOn = lvl() >= PATIO_UNLOCK.hoop;
-    goalOn = lvl() >= PATIO_UNLOCK.goal;
-    const key = `${w}x${hh}:${hoopOn}:${goalOn}`;
-    if (key === geomKey) return;
-    geomKey = key;
-    G = patioGeom(w, hh, floor(), R);
-    back.innerHTML = patioBack(G, hoopOn, goalOn);
-    front.innerHTML = patioFront(G, hoopOn, goalOn);
-    lockHoop.hidden = hoopOn;
-    lockGoal.hidden = goalOn;
-    lockHoop.innerHTML = `${ICON.lock}<span>Nv ${PATIO_UNLOCK.hoop}</span>`;
-    lockHoop.setAttribute('aria-label', `Canasta: se desbloquea en el nivel ${PATIO_UNLOCK.hoop}`);
-    lockGoal.innerHTML = `${ICON.lock}<span>Nv ${PATIO_UNLOCK.goal}</span>`;
-    lockGoal.setAttribute('aria-label', `Portería: se desbloquea en el nivel ${PATIO_UNLOCK.goal}`);
-    lockHoop.style.transform = `translate(${(G.hoop.x1 + G.hoop.x2) / 2 - 26}px, ${G.hoop.rimY - 38}px)`;
-    lockGoal.style.transform = `translate(${G.goal.x + 22}px, ${G.goal.bar + 22}px)`;
   };
 
   const draw = () => {
@@ -864,13 +815,11 @@ const ball = (() => {
   };
 
   const place = () => {
-    layout();
     if (placed || !W()) return;
     placed = true;
-    x = spot();
+    x = W() * 0.84;
     y = floor();
     draw();
-    watchBall();
   };
 
   /** Óvalo de la mascota en coordenadas del escenario. */
@@ -879,70 +828,6 @@ const ball = (() => {
     const c = pet.toScreen(150, 152);
     const e = pet.toScreen(282, 250);
     return { cx: c.x - sr.left, cy: c.y - sr.top, ax: Math.max(20, e.x - c.x) * 0.98, ay: Math.max(20, e.y - c.y) };
-  };
-
-  /** Los ojos siguen a la pelota (también quieta, mientras estés en el patio). */
-  const watchBall = () => {
-    if (!inGames() || store.state.sleeping) return;
-    const sr = stage.getBoundingClientRect();
-    pet.lookAt(sr.left + x, sr.top + y);
-  };
-
-  /** Rebote contra un punto (extremo del aro, esquina del larguero…). */
-  const bouncePoint = (px: number, py: number, pr: number, e = 0.6) => {
-    const dx = x - px, dy = y - py;
-    const d = Math.hypot(dx, dy);
-    const min = R + pr;
-    if (d >= min || d === 0) return false;
-    const nx = dx / d, ny = dy / d;
-    x = px + nx * min;
-    y = py + ny * min;
-    const vn = vx * nx + vy * ny;
-    if (vn < 0) {
-      vx -= (1 + e) * vn * nx;
-      vy -= (1 + e) * vn * ny;
-      if (Math.abs(vn) > 160) sfx.bounce(Math.min(0.6, Math.abs(vn) / 1600));
-    }
-    return true;
-  };
-
-  const pop = (text: string, px: number, py: number, big = false) => {
-    const p = h('div', { class: `patio-pop${big ? ' big' : ''}`, style: `left:${px}px;top:${py}px` }, text);
-    layer.append(p);
-    for (let i = 0; i < 14; i++) {
-      const c = h('i', { class: 'confetti', style: `left:${px}px;top:${py + 10}px;--dx:${(Math.random() - 0.5) * 180}px;--dy:${-40 - Math.random() * 110}px;--r:${Math.random() * 720 - 360}deg;background:${['#FFD95A', '#E85A4F', '#6EC1F0', '#7DBB6A', '#F27FA7'][i % 5]};animation-delay:${Math.random() * 60}ms` });
-      layer.append(c);
-      window.setTimeout(() => c.remove(), 1100);
-    }
-    window.setTimeout(() => p.remove(), 1300);
-  };
-
-  const score = (what: 'basket' | 'goal') => {
-    scoredThisThrow = true;
-    streak++;
-    const isBasket = what === 'basket';
-    if (isBasket) {
-      const net = front.querySelector('.hoop-net');
-      net?.classList.remove('swish');
-      void (net as HTMLElement | null)?.getBoundingClientRect();
-      net?.classList.add('swish');
-    } else {
-      front.classList.remove('goal-hit');
-      void front.offsetWidth;
-      front.classList.add('goal-hit');
-    }
-    const label = isBasket ? '¡Canasta!' : '¡Gol!';
-    pop(streak > 1 ? `${label} ×${streak}` : label, isBasket ? (G.hoop.x1 + G.hoop.x2) / 2 : G.goal.x + 50, isBasket ? G.hoop.rimY - 30 : G.goal.bar - 20, streak > 2);
-    sfx.coin();
-    if (streak > 2) sfx.trumpet();
-    pet.play('joy');
-    store.update((s) => {
-      if (isBasket) s.stats.baskets++;
-      else s.stats.goals++;
-      s.needs.fun = Math.min(100, s.needs.fun + 3);
-      addWeight(s, -0.2);
-    });
-    checkAchievements();
   };
 
   const collidePet = () => {
@@ -988,62 +873,12 @@ const ball = (() => {
     }
   };
 
-  const collideHoop = () => {
-    if (!hoopOn) return;
-    const k = G.hoop;
-    // tablero (cara derecha)
-    if (y > k.boardTop - R * 0.5 && y < k.boardBot + R * 0.5 && x - R < k.board + 3) {
-      x = k.board + 3 + R;
-      if (vx < 0) { vx = -vx * 0.6; if (vx > 120) sfx.bounce(0.4); }
-    }
-    bouncePoint(k.board + 1, k.boardTop, 3, 0.5);
-    // extremos del aro
-    bouncePoint(k.x1, k.rimY, 3, 0.45);
-    bouncePoint(k.x2, k.rimY, 3, 0.45);
-    // ¿ha cruzado el aro de arriba abajo entre los dos extremos?
-    if (vy > 0 && prevY < k.rimY && y >= k.rimY && x > k.x1 + 4 && x < k.x2 - 4) {
-      vx *= 0.5;
-      vy *= 0.7;
-      score('basket');
-    }
-  };
-
-  const collideGoal = () => {
-    if (!goalOn) return;
-    const q = G.goal;
-    // larguero: se puede botar encima
-    if (x > q.x - 4 && prevY + R <= q.bar + 1 && y + R > q.bar && vy > 0) {
-      y = q.bar - R;
-      vy = -vy * 0.55;
-      vx *= 0.9;
-      if (Math.abs(vy) > 120) sfx.bounce(0.4);
-    }
-    bouncePoint(q.x, q.bar, 5, 0.5);
-    const below = y - R * 0.4 > q.bar;
-    // poste delantero desde fuera (por debajo del larguero el poste solo bloquea por arriba)
-    const wasInside = inGoal;
-    inGoal = x - R * 0.6 > q.x && below;
-    if (!wasInside && inGoal && vx > 0) {
-      score('goal');
-      goalTimer = 1.2;
-    }
-    if (inGoal) {
-      // la red frena la pelota
-      if (x + R > W() - 2) { x = W() - 2 - R; vx = -Math.abs(vx) * 0.12; }
-      vx *= 0.985;
-      // techo de la portería: el larguero desde dentro
-      if (y - R < q.bar + 4) { y = q.bar + 4 + R; vy = Math.abs(vy) * 0.3; }
-    }
-  };
-
   const step = (now: number) => {
     const dt = Math.min(0.033, (now - last) / 1000 || 0.016);
     last = now;
-    layout();
     const w = W();
     const fl = floor();
     hitCooldown -= dt;
-    prevY = y;
     if (!dragging) {
       vy += 2100 * dt;
       x += vx * dt;
@@ -1051,15 +886,6 @@ const ball = (() => {
       if (y >= fl) {
         y = fl;
         juggles = 0;
-        if (pendingShot && vy > 0) {
-          const t = pendingShot;
-          pendingShot = null;
-          vy = 0;
-          vx = 0;
-          window.setTimeout(() => shoot(t, shotTries), 140);
-        }
-        if (thrown && !scoredThisThrow && vy > 140) streak = 0;
-        thrown = false;
         if (vy > 140) sfx.bounce(Math.min(1, vy / 1400));
         vy = vy > 90 ? -vy * 0.6 : 0;
         vx *= 0.88;
@@ -1067,28 +893,19 @@ const ball = (() => {
       if (y < R) { y = R; vy = Math.abs(vy) * 0.5; }
       if (x < R) { x = R; vx = Math.abs(vx) * 0.72; if (Math.abs(vx) > 120) sfx.bounce(0.3); }
       if (x > w - R) { x = w - R; vx = -Math.abs(vx) * 0.72; if (Math.abs(vx) > 120) sfx.bounce(0.3); }
-      if (inGames()) {
-        collideHoop();
-        collideGoal();
-      }
       collidePet();
       if (y >= fl && vy === 0) {
         vx *= Math.pow(0.35, dt); // rozamiento al rodar
         if (Math.abs(vx) < 6) vx = 0;
       }
-      // tras un gol, Scuffy (o el viento) la devuelve al campo
-      if (inGoal && goalTimer > 0) {
-        goalTimer -= dt;
-        if (goalTimer <= 0 && y >= fl - 1) {
-          vx = -380 - Math.random() * 80;
-          vy = -520;
-        }
-      }
       angle += (vx * dt * 180) / (Math.PI * R);
     }
-    watchBall();
+    if (inGames() && !store.state.sleeping) {
+      const sr = stage.getBoundingClientRect();
+      pet.lookAt(sr.left + x, sr.top + y);
+    }
     draw();
-    const moving = dragging || vx !== 0 || vy !== 0 || y < fl || goalTimer > 0;
+    const moving = dragging || vx !== 0 || vy !== 0 || y < fl;
     rest = moving ? 0 : rest + dt;
     if (moving || rest < 0.1) raf = requestAnimationFrame(step);
     else raf = 0;
@@ -1114,8 +931,6 @@ const ball = (() => {
     pid = e.pointerId;
     moved = 0;
     vx = vy = 0;
-    goalTimer = 0;
-    pendingShot = null;
     const sr = stage.getBoundingClientRect();
     grab = { x: e.clientX - sr.left - x, y: e.clientY - sr.top - y };
     vt.reset();
@@ -1147,8 +962,6 @@ const ball = (() => {
       const v = vt.velocity();
       vx = Math.max(-2600, Math.min(2600, v.x * 1.1));
       vy = Math.max(-2600, Math.min(2600, v.y * 1.1));
-      thrown = true;
-      scoredThisThrow = false;
     }
     run();
   };
@@ -1162,7 +975,6 @@ const ball = (() => {
     }
   });
   window.addEventListener('resize', () => {
-    layout();
     x = Math.max(R, Math.min(W() - R, x));
     y = Math.min(floor(), y);
     draw();
@@ -1172,7 +984,6 @@ const ball = (() => {
   /** Chut suave en parábola que cae sobre la mascota. */
   function kick() {
     place();
-    goalTimer = 0;
     const o = petOval();
     const tx = o.cx + (Math.random() - 0.5) * o.ax * 0.6;
     const ty = o.cy - o.ay * 0.7;
@@ -1181,67 +992,7 @@ const ball = (() => {
     vy = (ty - y - 0.5 * 2100 * T * T) / T;
     run();
   }
-
-  /** Tiro automático a canasta o a portería desde donde esté la pelota. */
-  /** Hueco libre entre la mascota y la portería, desde donde se tira. */
-  function spot() {
-    const o = petOval();
-    const left = o.cx + o.ax + R * 0.8 + R;
-    const right = G.goal.x - R - 6;
-    return Math.min(right, Math.max(left, (left + right) / 2));
-  }
-
-  /** Tiro automático a canasta o a portería. Si la pelota no está en el hueco
-   *  de tiro, primero da un bote por encima de Scuffy hasta allí. */
-  function shoot(target: 'basket' | 'goal', tries = 0) {
-    place();
-    goalTimer = 0;
-    const s = spot();
-    if (Math.abs(x - s) > 22 && tries < 2) {
-      pendingShot = target;
-      shotTries = tries + 1;
-      const T = Math.abs(s - x) > 90 ? 0.95 : 0.5;
-      vx = (s - x) / T;
-      vy = -0.5 * 2100 * T;
-      thrown = false;
-      sfx.tap();
-      run();
-      return;
-    }
-    pendingShot = null;
-    const g = 2100;
-    if (target === 'basket') {
-      const tx = (G.hoop.x1 + G.hoop.x2) / 2 + (Math.random() - 0.5) * 8;
-      const ty = G.hoop.rimY - 4;
-      const apex = Math.min(ty, y) - 80;
-      const up = Math.sqrt(2 * g * Math.max(20, y - apex));
-      const T = up / g + Math.sqrt((2 * Math.max(4, ty - apex)) / g);
-      vx = (tx - x) / T;
-      vy = -up;
-    } else {
-      // disparo raso: entra por debajo del larguero
-      const t1 = 0.32;
-      const tx = G.goal.x + 46;
-      const ty = floor() - 18 - Math.random() * 30;
-      vx = (tx - x) / t1;
-      vy = (ty - y - 0.5 * g * t1 * t1) / t1;
-      sfx.kick();
-    }
-    thrown = true;
-    scoredThisThrow = false;
-    sfx.click();
-    run();
-  }
-
-  if (import.meta.env.DEV) (window as unknown as { __ball: unknown }).__ball = () => ({ x, y, vx, vy, G, pet: petOval(), streak });
-
-  const refreshPatio = () => {
-    layout();
-    if (!BALLS.some((b) => b.id === kind && b.level <= lvl())) setKind('ball');
-    watchBall();
-  };
-
-  return { kick, place, follow, shoot, setKind, kind: () => kind, refresh: refreshPatio, hoopOn: () => hoopOn, goalOn: () => goalOn };
+  return { kick, place, follow };
 })();
 
 // ---------------- Mensajes de ayuda ----------------
@@ -1268,8 +1019,8 @@ function tutorialSteps() {
   return [
     { target: pet.el as Element, text: `¡Hola! Soy ${name}. Acaríciame deslizando el dedo por encima. Si me frotas la barriga… ¡me haces cosquillas!`, before: () => goTo(0) },
     { target: controls as Element, text: 'Esta es la nevera. Arrastra la comida hasta mí para darme de comer.', before: () => goTo(0) },
-    { target: dock as Element, text: 'Desliza a los lados o toca estos botones para cambiar de habitación: baño, dormitorio, patio y tienda.' },
-    { target: dockBtns[3] as Element, text: 'En el patio juegas conmigo a la pelota (y, al subir de nivel, a baloncesto y fútbol). En «Minijuegos» ganas monedas para comprarme ropa. Mi nombre lo cambias en Ajustes.' },
+    { target: dock as Element, text: 'Desliza a los lados o toca estos botones para cambiar de habitación: baño, dormitorio, juegos y tienda.' },
+    { target: dockBtns[3] as Element, text: 'Aquí juegas conmigo: minijuegos para ganar monedas, la pelota y la puerta al patio, con canasta y portería al subir de nivel. Mi nombre lo cambias en Ajustes.' },
   ];
 }
 
