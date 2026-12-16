@@ -57,22 +57,22 @@ interface Face {
 }
 
 const F = (o: Partial<Face>): Face => ({
-  eyes: 'open', lidL: [0.06, 0.06], lidR: [0.06, 0.06], iris: 'normal', gaze: [0, 0],
+  eyes: 'open', lidL: [0, 0], lidR: [0, 0], iris: 'normal', gaze: [0, 0],
   brows: 'none', mouth: 'smile', blush: false, fx: [], ...o,
 });
 
 const FACES: Record<Mood, Face> = {
   normal: F({}),
-  happy: F({ lidL: [0.02, 0.02], lidR: [0.02, 0.02], gaze: [0, -1], mouth: 'grin', blush: true }),
+  happy: F({ eyes: 'arcUp' }),
   veryHappy: F({ eyes: 'arcUp', mouth: 'bigGrin', blush: true, fx: ['sparkle'] }),
   sad: F({ lidL: [0.1, 0.42], lidR: [0.1, 0.42], gaze: [0, 4], brows: 'sad', mouth: 'frown', fx: ['tear'] }),
   angry: F({ lidL: [0.46, 0.16], lidR: [0.46, 0.16], gaze: [0, 1], brows: 'angry', mouth: 'angry', fx: ['vein'] }),
   sleeping: F({ eyes: 'arcDown', mouth: 'sleepO', fx: ['zz'] }),
-  tired: F({ lidL: [0.5, 0.52], lidR: [0.5, 0.52], gaze: [0, 3], mouth: 'flat' }),
-  hungry: F({ lidL: [0.04, 0.04], lidR: [0.04, 0.04], gaze: [2, -5], mouth: 'hungry', fx: ['drool'] }),
-  surprised: F({ lidL: [0, 0], lidR: [0, 0], iris: 'small', brows: 'raised', mouth: 'o' }),
+  tired: F({ lidL: [0.46, 0.46], lidR: [0.46, 0.46], gaze: [0, 7], mouth: 'pout' }),
+  hungry: F({ gaze: [2, -5], mouth: 'hungry', fx: ['drool'] }),
+  surprised: F({ iris: 'small', mouth: 'o' }),
   sick: F({ lidL: [0.36, 0.42], lidR: [0.36, 0.42], gaze: [0, 2], mouth: 'wavy', fx: ['sick', 'sweat'] }),
-  love: F({ lidL: [0.04, 0.04], lidR: [0.04, 0.04], iris: 'heart', mouth: 'grin', blush: true, fx: ['hearts'] }),
+  love: F({ iris: 'heart', mouth: 'grin', blush: true, fx: ['hearts'] }),
   mischievous: F({ lidL: [0.16, 0.16], lidR: [0.5, 0.42], gaze: [5, 0], brows: 'sly', mouth: 'smirk' }),
 };
 
@@ -82,6 +82,7 @@ const MOUTHS: Record<string, string> = {
   smile: `<path class="ln" d="M139 160 Q150 169 161 160"/>`,
   grin: `<path ${MOUTH_FILL} d="M135 157 Q150 161 165 157 Q163 177 150 178 Q137 177 135 157Z"/><path ${TONGUE} d="M143 171 Q150 166 157 171 Q155 176 150 176 Q145 176 143 171Z"/>`,
   bigGrin: `<path ${MOUTH_FILL} d="M129 155 Q150 160 171 155 Q169 183 150 184 Q131 183 129 155Z"/><path ${TONGUE} d="M140 176 Q150 168 160 176 Q157 182 150 182 Q143 182 140 176Z"/>`,
+  pout: `<path class="ln" d="M143 167 Q150 160 157 167"/>`,
   frown: `<path class="ln" d="M139 168 Q150 158 161 168"/>`,
   angry: `<path class="ln" d="M139 168 Q150 161 161 168"/>`,
   sleepO: `<ellipse cx="150" cy="164" rx="5" ry="6" ${MOUTH_FILL}/>`,
@@ -388,17 +389,21 @@ export class PetCharacter {
               <circle r="19" fill="url(#${p}-pupil)"/>
               <circle cx="-7.5" cy="-10" r="6.2" fill="#fff"/>
             </g>
+            <g data-q="irisS${side}" style="display:none">
+              <circle r="17" fill="#0B0B0D" stroke="#164A66" stroke-width="1.6"/>
+              <circle cx="-6" cy="-7" r="2.6" fill="#fff" opacity=".55"/>
+            </g>
             <g data-q="irisH${side}" style="display:none">
               <path d="${HEART}" transform="scale(1.45)" fill="#E84A72" stroke="${OUTLINE}" stroke-width="2"/>
               <circle cx="-7" cy="-9" r="3.5" fill="#fff"/>
             </g>
           </g>
-          <path data-q="lid${side}" style="fill:var(--mask)"/>
-          <path data-q="lidE${side}" class="ln" style="stroke-width:3.5"/>
+          <path data-q="lid${side}" style="fill:var(--mask);fill:color-mix(in srgb, var(--mask) 78%, var(--fur))"/>
+          <path data-q="lidE${side}" class="ln" style="stroke-width:4.5"/>
         </g>
         <circle cx="${cx}" cy="${cy}" r="${EYE_R_SIZE}" fill="none" stroke="${OUTLINE}" stroke-width="5"/>
       </g>
-      <path data-q="arc${side}" class="ln" style="stroke-width:5.5;display:none"/>`;
+      <path data-q="arc${side}" class="ln" style="stroke-width:6.5;display:none"/>`;
 
     const svg = `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEWBOX}" class="pet-svg" role="img" aria-label="${label}">
@@ -526,10 +531,11 @@ export class PetCharacter {
       arc.setAttribute(
         'd',
         f.eyes === 'arcUp'
-          ? `M${cx - 18} ${cy + 7} Q${cx} ${cy - 15} ${cx + 18} ${cy + 7}`
+          ? `M${cx - 21} ${cy + 13} C${cx - 21} ${cy - 21} ${cx + 21} ${cy - 21} ${cx + 21} ${cy + 13}`
           : `M${cx - 18} ${cy - 2} Q${cx} ${cy + 13} ${cx + 18} ${cy - 2}`,
       );
-      this.q['irisN' + s].style.display = f.iris === 'heart' ? 'none' : '';
+      this.q['irisN' + s].style.display = f.iris === 'normal' ? '' : 'none';
+      this.q['irisS' + s].style.display = f.iris === 'small' ? '' : 'none';
       this.q['irisH' + s].style.display = f.iris === 'heart' ? '' : 'none';
     }
     const brows = f.brows === 'none' ? null : BROWS[f.brows];
@@ -556,7 +562,7 @@ export class PetCharacter {
     const b = this.blink.b;
     const gx = this.sp.gx.value;
     const gy = this.sp.gy.value;
-    const irisScale = f.iris === 'small' ? 0.72 : 1;
+    const irisScale = 1;
     for (const s of ['L', 'R'] as const) {
       const { cx, cy } = s === 'L' ? EYE_L : EYE_R;
       this.q['iris' + s].setAttribute('transform', `translate(${cx + gx} ${cy + gy}) scale(${irisScale})`);
@@ -570,7 +576,7 @@ export class PetCharacter {
       const top = cy - r;
       const yl = top + fLeft * 2 * r;
       const yr = top + fRight * 2 * r;
-      const mid = (yl + yr) / 2 + 7;
+      const mid = (yl + yr) / 2;
       this.q['lid' + s].setAttribute('d', `M${cx - r - 4} ${top - 6} L${cx + r + 4} ${top - 6} L${cx + r + 4} ${yr} Q${cx} ${mid} ${cx - r - 4} ${yl} Z`);
       const showEdge = Math.max(fLeft, fRight) > 0.1;
       this.q['lidE' + s].setAttribute('d', showEdge ? `M${cx - r - 4} ${yl} Q${cx} ${mid} ${cx + r + 4} ${yr}` : '');
