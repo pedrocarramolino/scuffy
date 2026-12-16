@@ -15,20 +15,21 @@ export const MOOD_LABELS: Record<Mood, string> = {
   sick: 'Enfermo', love: 'Enamorado', mischievous: 'Travieso',
 };
 
-export const ANIMATIONS = ['none', 'breathe', 'idle', 'jump', 'eat', 'sleep', 'pet', 'sad', 'joy', 'surprise'] as const;
+export const ANIMATIONS = ['none', 'breathe', 'idle', 'jump', 'eat', 'sleep', 'pet', 'sad', 'joy', 'surprise', 'tickle'] as const;
 export type PetAnimation = (typeof ANIMATIONS)[number];
 export const ANIMATION_LABELS: Record<PetAnimation, string> = {
   none: 'Quieto', breathe: 'Respiración', idle: 'Idle', jump: 'Saltar', eat: 'Comer', sleep: 'Dormir',
-  pet: 'Caricias', sad: 'Tristeza', joy: 'Alegría', surprise: 'Sorpresa',
+  pet: 'Caricias', sad: 'Tristeza', joy: 'Alegría', surprise: 'Sorpresa', tickle: 'Cosquillas',
 };
 const CONTINUOUS: ReadonlySet<PetAnimation> = new Set(['none', 'breathe', 'idle', 'sleep', 'sad']);
-const ONE_SHOT_MS: Partial<Record<PetAnimation, number>> = { jump: 900, eat: 1400, pet: 1300, joy: 1500, surprise: 1100 };
+const ONE_SHOT_MS: Partial<Record<PetAnimation, number>> = { jump: 900, eat: 1400, pet: 1300, joy: 1500, surprise: 1100, tickle: 1300 };
 
 export interface Equipped {
   skin: string;
   head: string | null;
   face: string | null;
   neck: string | null;
+  hand: string | null;
 }
 
 export interface PetOptions {
@@ -140,7 +141,7 @@ export class PetCharacter {
   private faceKey = '';
   private mouthKey = '';
   private face: Face = FACES.normal;
-  private equipped: Equipped = { skin: 'skin-original', head: null, face: null, neck: null };
+  private equipped: Equipped = { skin: 'skin-original', head: null, face: null, neck: null, hand: null };
   private reduced = prefersReducedMotion();
   private raf = 0;
   private last = 0;
@@ -245,6 +246,17 @@ export class PetCharacter {
         this.wagUntil = this.t + 1.6;
         if (!R) for (let i = 0; i < 3; i++) this.later(i * 420, () => this.doHop(420));
         break;
+      case 'tickle':
+        this.react('veryHappy', 1300);
+        this.wagUntil = this.t + 1.3;
+        if (!R) {
+          for (let i = 0; i < 8; i++) this.later(i * 120, () => {
+            this.sp.rot.velocity += i % 2 ? -55 : 55;
+            this.sp.sy.velocity += i % 2 ? 0.8 : -0.8;
+          });
+          this.doHop(260);
+        }
+        break;
       case 'surprise':
         this.react('surprised', 1100);
         if (!R) {
@@ -271,6 +283,7 @@ export class PetCharacter {
     this.q.accHead.innerHTML = accessorySVG(this.equipped.head);
     this.q.accFace.innerHTML = accessorySVG(this.equipped.face);
     this.q.accNeck.innerHTML = accessorySVG(this.equipped.neck);
+    this.q.accHand.innerHTML = accessorySVG(this.equipped.hand);
   }
 
   getEquipped(): Equipped {
@@ -452,6 +465,7 @@ export class PetCharacter {
     <g data-q="mouth"></g>
     <g data-q="foam" class="pet-foam"></g>
     <g data-q="accNeck"></g>
+    <g data-q="accHand"></g>
     <g data-q="accFace"></g>
     <g data-q="accHead"></g>
     <g data-q="fx">

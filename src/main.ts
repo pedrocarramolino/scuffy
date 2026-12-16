@@ -1,16 +1,19 @@
 import './styles.css';
 import { PetCharacter, type Mood, type PetAnimation } from './pet/PetCharacter';
 import { store } from './store';
-import { isSick, levelFromXp, levelProgress, type GameState } from './state';
+import { claimDaily, isSick, levelFromXp, levelProgress, type GameState } from './state';
 import { BACKGROUNDS, ITEM_BY_ID } from './catalog';
 import { GAMES } from './games/registry';
 import { TIERS } from './economy';
-import { sfx } from './audio';
+import { music, sfx } from './audio';
+import { approxPlace, skyMix, sunPosition, type SkyMix } from './sky';
+import { unlockAchievements } from './achievements';
 import { project, rubberband, SpringValue, VelocityTracker } from './spring';
 import { h } from './ui/dom';
 import { FOOD_ICON, ICON } from './ui/icons';
 import { shake, Sheet, toast } from './ui/sheet';
-import { openGameRoom, openRename, openSettings, openShop, openWardrobe } from './ui/panels';
+import { openAchievements, openDaily, openGameRoom, openRename, openSettings, openShop, openWardrobe } from './ui/panels';
+import { runTutorial } from './ui/tutorial';
 import { runGame } from './ui/gameRunner';
 
 type RoomId = 'kitchen' | 'bath' | 'bedroom' | 'games' | 'shop';
@@ -31,6 +34,7 @@ const NEEDS: { key: keyof GameState['needs'] | 'health'; label: string; color: s
 ];
 
 sfx.enabled = store.state.sound;
+sfx.setVolumes(store.state.sfxVolume, store.state.musicVolume);
 // Al abrir: simula el tiempo que la app ha estado cerrada.
 store.tick();
 
@@ -42,6 +46,7 @@ const nameBtn = h('button', { class: 'name-chip', 'aria-label': 'Cambiar nombre'
 const levelEl = h('div', { class: 'level' });
 const coinsEl = h('div', { class: 'pill coins', 'aria-label': 'Monedas' });
 const gearBtn = h('button', { class: 'icon-btn', 'aria-label': 'Ajustes', html: ICON.gear });
+const trophyBtn = h('button', { class: 'icon-btn', 'aria-label': 'Logros', html: ICON.trophy });
 const bars = h('div', { class: 'needs' });
 const barEls: Record<string, HTMLElement> = {};
 for (const n of NEEDS) {
@@ -51,7 +56,7 @@ for (const n of NEEDS) {
   bars.append(h('div', { class: 'need' }, h('span', { class: 'need-label' }, n.label), bar));
 }
 const header = h('header', { class: 'hud' },
-  h('div', { class: 'hud-row' }, h('div', { class: 'brand' }, 'Scuffy'), levelEl, coinsEl, gearBtn),
+  h('div', { class: 'hud-row' }, h('div', { class: 'brand' }, 'Scuffy'), levelEl, coinsEl, trophyBtn, gearBtn),
   bars,
 );
 
@@ -59,17 +64,18 @@ const header = h('header', { class: 'hud' },
 const track = h('div', { class: 'room-track' });
 const roomEls: Record<RoomId, HTMLElement> = {} as Record<RoomId, HTMLElement>;
 for (const r of ROOMS) {
-  const el = h('div', { class: `room room-${r.id}` }, h('div', { class: 'room-decor', html: decor(r.id) }));
+  const el = h('div', { class: `room room-${r.id}` }, windowEl(r.id), h('div', { class: 'room-decor', html: decor(r.id) }));
   roomEls[r.id] = el;
   track.append(el);
 }
 const night = h('div', { class: 'night', 'aria-hidden': 'true' });
+const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' }, h('i', { class: 'amb golden' }), h('i', { class: 'amb dusk' }), h('i', { class: 'amb dark' }), h('i', { class: 'lamp' }));
 const pet = new PetCharacter({ animation: 'idle', equipped: store.state.equipped, label: store.state.petName });
 const petWrap = h('div', { class: 'pet-wrap' }, nameBtn, pet.el);
 const roomTitle = h('h1', { class: 'room-title', 'aria-live': 'polite' });
 const prevBtn = h('button', { class: 'icon-btn nav prev', 'aria-label': 'Habitación anterior', html: ICON.left });
 const nextBtn = h('button', { class: 'icon-btn nav next', 'aria-label': 'Habitación siguiente', html: ICON.right });
-const stage = h('main', { class: 'stage' }, track, night, roomTitle, prevBtn, nextBtn, petWrap);
+const stage = h('main', { class: 'stage' }, track, ambient, night, roomTitle, prevBtn, nextBtn, petWrap);
 const controls = h('section', { class: 'controls', 'aria-label': 'Acciones' });
 const dock = h('nav', { class: 'dock', 'aria-label': 'Habitaciones' });
 const dockBtns = ROOMS.map((r, i) => {
@@ -143,7 +149,7 @@ function goTo(i: number, velocity = 0) {
       if (ROOMS[room].id === 'bath') return; // en el baño se frota con la esponja
       if (petPath > 70) {
         petPath = 0;
-        stroke();
+        stroke(pet.toLocal(e.clientX, e.clientY).y > 186);
       }
     }
   });
@@ -162,12 +168,29 @@ function goTo(i: number, velocity = 0) {
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
 
-  function stroke() {
+  let lastTickle = 0;
+  function stroke(belly: boolean) {
     const now = performance.now();
     strokes = now - strokeWindow < 2500 ? strokes + 1 : 1;
     strokeWindow = now;
-    store.update((s) => (s.needs.fun = Math.min(100, s.needs.fun + 1.5)));
+    store.update((s) => {
+      s.needs.fun = Math.min(100, s.needs.fun + 1.5);
+      s.stats.petted++;
+    });
     if (store.state.sleeping) return;
+    // Frotar rápido la barriga = cosquillas
+    if (belly && strokes >= 3) {
+      if (now - lastTickle > 1200) {
+        lastTickle = now;
+        pet.play('tickle');
+        sfx.giggle();
+        store.update((s) => {
+          s.stats.tickles++;
+          s.needs.fun = Math.min(100, s.needs.fun + 2);
+        });
+      }
+      return;
+    }
     if (strokes > 8) pet.react('love', 1800);
     pet.play('pet');
     sfx.purr();
@@ -183,12 +206,28 @@ window.addEventListener('keydown', (e) => {
 prevBtn.addEventListener('click', () => goTo(room - 1));
 nextBtn.addEventListener('click', () => goTo(room + 1));
 nameBtn.addEventListener('click', () => openRename(refresh));
-gearBtn.addEventListener('click', () => openSettings(refresh));
+trophyBtn.addEventListener('click', () => openAchievements());
+gearBtn.addEventListener('click', () => openSettings(refresh, { onTutorial: () => runTutorial(tutorialSteps(), finishTutorial), onSky: updateSky }));
 
 function tapPet() {
   if (store.state.sleeping) {
     pet.react('angry', 1200);
     sfx.bad();
+    return;
+  }
+  const hand = store.state.equipped.hand;
+  if (hand === 'hand-trompeta') {
+    sfx.trumpet();
+    pet.play('joy');
+    store.update((s) => { s.stats.trumpet++; s.needs.fun = Math.min(100, s.needs.fun + 1); });
+    return;
+  }
+  if (hand === 'hand-libro') {
+    sfx.page();
+    pet.react('surprised', 500);
+    window.setTimeout(() => pet.react('happy', 1600), 500);
+    toast(ARTICLES[Math.floor(Math.random() * ARTICLES.length)]);
+    store.update((s) => { s.stats.reads++; s.needs.fun = Math.min(100, s.needs.fun + 1); });
     return;
   }
   const opts: [PetAnimation, Mood][] = [['jump', 'veryHappy'], ['joy', 'happy'], ['surprise', 'surprised'], ['jump', 'mischievous']];
@@ -221,7 +260,7 @@ function fridge() {
   for (const [id, n] of foods) {
     const it = ITEM_BY_ID[id];
     if (!it) continue;
-    const card = h('button', { class: 'food', role: 'listitem', 'aria-label': `${it.name}, quedan ${n}. Arrástrala a la boca o pulsa para dar.` },
+    const card = h('button', { class: 'food', role: 'listitem', 'aria-label': `${it.name}, quedan ${n}. Arrástrala hasta ${store.state.petName}.` },
       h('span', { class: 'food-icon', html: FOOD_ICON[id] ?? '' }),
       h('span', { class: 'food-count' }, `×${n}`),
     );
@@ -233,9 +272,13 @@ function fridge() {
       drop: (x, y) => {
         const m = pet.mouthPoint();
         pet.setMouthOpen(false);
-        return Math.hypot(x - m.x, y - m.y) < 90 ? m : null;
+        return Math.hypot(x - m.x, y - m.y) < 110 || pet.hitBody(x, y) ? m : null;
       },
       done: () => feed(id),
+      onTap: () => {
+        shake(card);
+        hintOnce('feed', `Arrastra la comida hasta ${store.state.petName}`);
+      },
     });
     strip.append(card);
   }
@@ -253,6 +296,7 @@ function feed(id: string) {
     return;
   }
   store.update((st) => {
+    st.stats.fed++;
     st.food[id] = (st.food[id] ?? 1) - 1;
     if (st.food[id] <= 0) delete st.food[id];
     if (e.hunger) st.needs.hunger = Math.min(100, st.needs.hunger + e.hunger);
@@ -298,7 +342,10 @@ function rinse() {
   sfx.splash();
   window.setTimeout(() => stage.classList.remove('showering'), 1300);
   pet.clearFoam();
-  store.update((s) => (s.needs.hygiene = Math.min(100, s.needs.hygiene + Math.min(18, 4 + foam * 0.5))));
+  store.update((s) => {
+    s.needs.hygiene = Math.min(100, s.needs.hygiene + Math.min(18, 4 + foam * 0.5));
+    if (foam > 0) s.stats.baths++;
+  });
   store.persist();
   window.setTimeout(() => {
     pet.play('joy');
@@ -314,7 +361,10 @@ function bedTools() {
 }
 
 function setSleeping(v: boolean) {
-  store.update((s) => (s.sleeping = v));
+  store.update((s) => {
+    s.sleeping = v;
+    if (v) s.stats.sleeps++;
+  });
   store.persist();
   sfx.click();
   renderControls();
@@ -322,9 +372,10 @@ function setSleeping(v: boolean) {
 }
 
 function gameTools() {
-  const recent = store.state.recent.slice(0, 3).map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
+  const recent = store.state.recent.slice(0, 2).map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
   return h('div', { class: 'tool-row' },
     h('button', { class: 'btn primary big', onclick: () => openGameRoom(play) }, h('span', { html: ICON.games }), 'Jugar'),
+    h('button', { class: 'chip', onclick: () => ball.kick() }, 'Lanzar pelota'),
     ...recent.map((g) => h('button', { class: 'chip', onclick: () => tryPlay(g!) }, g!.name)),
   );
 }
@@ -338,11 +389,13 @@ function tryPlay(g: (typeof GAMES)[number]) {
 
 function play(g: (typeof GAMES)[number]) {
   store.update((s) => (s.needs.energy = Math.max(0, s.needs.energy - TIERS[g.tier].energy)));
+  music.stop();
   void runGame(g, {
     onLevelUp: levelUp,
     onClose: () => {
       refresh();
       renderControls();
+      syncMusic();
     },
   });
 }
@@ -360,6 +413,7 @@ function draggable(btn: HTMLElement, iconHtml: string, o: {
   drop: (x: number, y: number) => { x: number; y: number } | null;
   done?: () => void;
   keepOnTap?: () => void;
+  onTap?: () => void;
 }) {
   btn.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -392,10 +446,10 @@ function draggable(btn: HTMLElement, iconHtml: string, o: {
       btn.removeEventListener('pointermove', move);
       btn.removeEventListener('pointerup', up);
       btn.removeEventListener('pointercancel', up);
-      const target = moved < 8 ? (o.keepOnTap ? null : pet.mouthPoint()) : o.drop(ev.clientX, ev.clientY);
-      if (moved < 8 && o.keepOnTap) {
-        o.keepOnTap();
-      }
+      const tapped = moved < 8;
+      const target = tapped ? null : o.drop(ev.clientX, ev.clientY);
+      if (tapped) (o.keepOnTap ?? o.onTap)?.();
+      if (!target && !tapped) pet.setMouthOpen(false);
       const v = vt.velocity();
       const to = target ? { x: target.x - r.width / 2, y: target.y - r.height / 2 } : { x: r.left, y: r.top };
       const sx = new SpringValue(cx, (val) => { cx = val; place(); }, 0.3, 1);
@@ -446,11 +500,12 @@ function refresh() {
     bar.setAttribute('aria-valuenow', String(Math.round(v)));
     bar.classList.toggle('low', v < 25);
   }
-  pet.setEquipped({ skin: s.equipped.skin, head: s.equipped.head, face: s.equipped.face, neck: s.equipped.neck });
+  pet.setEquipped({ skin: s.equipped.skin, head: s.equipped.head, face: s.equipped.face, neck: s.equipped.neck, hand: s.equipped.hand });
   pet.mood = computeMood(s);
   pet.animation = s.sleeping ? 'sleep' : computeMood(s) === 'sad' || computeMood(s) === 'sick' ? 'sad' : 'idle';
   pet.setDirt((60 - s.needs.hygiene) / 60);
   stage.classList.toggle('is-night', s.sleeping);
+  syncMusic();
   const bgImg = s.equipped.bg ? BACKGROUNDS[s.equipped.bg] : '';
   for (const el of Object.values(roomEls)) el.style.setProperty('--custom-bg', bgImg || 'none');
   stage.classList.toggle('custom-bg', !!bgImg);
@@ -494,24 +549,284 @@ function decor(id: RoomId): string {
   const o = 'stroke="#291D19" stroke-width="3" stroke-linejoin="round"';
   switch (id) {
     case 'kitchen':
-      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><rect x="300" y="110" width="80" height="150" rx="10" fill="#fff" ${o}/><path d="M300 170 h80" ${o}/><path d="M312 130 v24 M312 184 v30" ${o}/><rect x="20" y="70" width="90" height="60" rx="8" fill="#BDE8F7" ${o}/><path d="M65 70 v60 M20 100 h90" ${o}/></svg>`;
+      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><rect x="300" y="110" width="80" height="150" rx="10" fill="#fff" ${o}/><path d="M300 170 h80" ${o}/><path d="M312 130 v24 M312 184 v30" ${o}/></svg>`;
     case 'bath':
       return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><path d="M10 210 h120 v20 a30 30 0 0 1 -30 30 h-60 a30 30 0 0 1 -30 -30z" fill="#fff" ${o}/><circle cx="350" cy="90" r="26" fill="#CFEAF7" ${o}/><path d="M330 180 q20 -20 40 0" fill="none" ${o}/></svg>`;
     case 'bedroom':
-      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><rect x="30" y="50" width="90" height="80" rx="8" fill="#3B4C8C" ${o}/><circle cx="92" cy="80" r="14" fill="#FFE9A8"/><path d="M270 200 h120 v60 h-120z" fill="#B9A7F0" ${o}/><rect x="280" y="180" width="40" height="24" rx="10" fill="#fff" ${o}/></svg>`;
+      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><path d="M270 200 h120 v60 h-120z" fill="#B9A7F0" ${o}/><rect x="280" y="180" width="40" height="24" rx="10" fill="#fff" ${o}/></svg>`;
     case 'games':
-      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><rect x="20" y="60" width="110" height="10" fill="#C98650" ${o}/><circle cx="45" cy="48" r="12" fill="#E85A4F" ${o}/><rect x="70" y="36" width="24" height="24" fill="#4A90E2" ${o}/><path d="M110 60 l10 -26 10 26z" fill="#FFD95A" ${o}/><circle cx="340" cy="230" r="26" fill="#F08A24" ${o}/></svg>`;
+      return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><rect x="20" y="60" width="110" height="10" fill="#C98650" ${o}/><circle cx="45" cy="48" r="12" fill="#E85A4F" ${o}/><rect x="70" y="36" width="24" height="24" fill="#4A90E2" ${o}/><path d="M110 60 l10 -26 10 26z" fill="#FFD95A" ${o}/></svg>`;
     case 'shop':
       return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice"><path d="M0 0 h400 v40 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0 q-25 20 -50 0z" fill="#F27FA7" ${o}/><rect x="290" y="120" width="96" height="10" fill="#C98650" ${o}/><rect x="300" y="96" width="22" height="24" rx="4" fill="#FFD95A" ${o}/><rect x="330" y="90" width="22" height="30" rx="4" fill="#6EC1F0" ${o}/></svg>`;
   }
 }
 
+// ---------------- Cielo real ----------------
+function windowEl(id: RoomId) {
+  return h('div', { class: `window win-${id}`, 'aria-hidden': 'true' },
+    h('div', { class: 'sky' },
+      h('i', { class: 'sky-l day' }), h('i', { class: 'sky-l golden' }), h('i', { class: 'sky-l dusk' }), h('i', { class: 'sky-l night' }),
+      h('i', { class: 'stars' }), h('i', { class: 'cloud' }), h('i', { class: 'sun' }), h('i', { class: 'moon' }),
+    ),
+  );
+}
+
+/** Hora para el cielo. Con ?hora=21:30 se puede probar cualquier momento. */
+function skyNow() {
+  const q = new URLSearchParams(location.search).get('hora');
+  const m = q?.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return new Date();
+  const d = new Date();
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  return d;
+}
+
+let sky: SkyMix | null = null;
+function updateSky() {
+  const now = skyNow();
+  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
+  const place = store.state.place ?? approxPlace(tz, now.getTimezoneOffset());
+  sky = skyMix(sunPosition(now, place));
+  const st = stage.style;
+  st.setProperty('--w-day', sky.day.toFixed(3));
+  st.setProperty('--w-golden', sky.golden.toFixed(3));
+  st.setProperty('--w-dusk', sky.dusk.toFixed(3));
+  st.setProperty('--w-night', sky.night.toFixed(3));
+  st.setProperty('--sun-x', `${(sky.sun.x * 100).toFixed(1)}%`);
+  st.setProperty('--sun-y', `${(sky.sun.y * 100).toFixed(1)}%`);
+  st.setProperty('--sun-o', sky.sun.visible ? '1' : '0');
+  st.setProperty('--moon-x', `${(sky.moon.x * 100).toFixed(1)}%`);
+  st.setProperty('--moon-y', `${(sky.moon.y * 100).toFixed(1)}%`);
+  st.setProperty('--moon-o', sky.moon.visible ? String(Math.max(sky.night, sky.dusk)) : '0');
+  syncMusic();
+}
+
+// ---------------- Música ----------------
+let audioUnlocked = false;
+function syncMusic() {
+  const s = store.state;
+  sfx.setVolumes(s.sfxVolume, s.musicVolume);
+  music.setMode(s.sleeping || (sky?.night ?? 0) > 0.5 ? 'night' : 'day');
+  const want = audioUnlocked && s.musicVolume > 0 && !document.hidden && !document.body.classList.contains('in-game');
+  if (want && !music.isPlaying) music.start();
+  else if (!want && music.isPlaying) music.stop();
+}
+window.addEventListener('pointerdown', () => {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  sfx.unlock();
+  syncMusic();
+}, { capture: true });
+
+// ---------------- Pelota (sala de juegos) ----------------
+const ball = (() => {
+  const R = 24;
+  const el = h('button', { class: 'ball', 'aria-label': 'Pelota: lánzala hacia tu mascota', html: ICON.ball });
+  const shadow = h('div', { class: 'ball-shadow', 'aria-hidden': 'true' });
+  roomEls.games.append(shadow, el);
+  let x = 0, y = 0, vx = 0, vy = 0;
+  let placed = false;
+  let raf = 0;
+  let last = 0;
+  let dragging = false;
+  let hitCooldown = 0;
+  const floor = () => roomEls.games.clientHeight * 0.9;
+  const draw = () => {
+    el.style.transform = `translate(${(x - R).toFixed(1)}px, ${(y - R).toFixed(1)}px) rotate(${(x * 2.4).toFixed(0)}deg)`;
+    const hgt = Math.max(0, floor() - y);
+    shadow.style.transform = `translate(${(x - R).toFixed(1)}px, ${(floor() + R * 0.55).toFixed(1)}px) scale(${Math.max(0.4, 1 - hgt / 400).toFixed(2)})`;
+    shadow.style.opacity = String(Math.max(0.2, 1 - hgt / 400));
+  };
+  const place = () => {
+    if (placed || !roomEls.games.clientWidth) return;
+    placed = true;
+    x = roomEls.games.clientWidth * 0.8;
+    y = floor();
+    draw();
+  };
+  const step = (now: number) => {
+    const dt = Math.min(0.033, (now - last) / 1000 || 0.016);
+    last = now;
+    const w = roomEls.games.clientWidth;
+    const fl = floor();
+    if (!dragging) {
+      vy += 2000 * dt;
+      x += vx * dt;
+      y += vy * dt;
+      if (y > fl) {
+        y = fl;
+        if (Math.abs(vy) > 120) sfx.bounce(Math.min(1, Math.abs(vy) / 1400));
+        vy = -vy * 0.62;
+        vx *= 0.86;
+        if (Math.abs(vy) < 60) vy = 0;
+      }
+      if (x < R) { x = R; vx = Math.abs(vx) * 0.7; }
+      if (x > w - R) { x = w - R; vx = -Math.abs(vx) * 0.7; }
+      if (y >= fl && vy === 0) vx *= Math.pow(0.25, dt);
+    }
+    // choque con la mascota
+    const r = roomEls.games.getBoundingClientRect();
+    const cx = r.left + x, cy = r.top + y;
+    hitCooldown -= dt;
+    if (!dragging && ROOMS[room].id === 'games' && hitCooldown <= 0 && Math.hypot(vx, vy) > 250 && pet.hitBody(cx, cy, -10)) {
+      hitCooldown = 0.6;
+      const p = pet.toScreen(150, 150);
+      const dir = Math.sign(cx - p.x) || 1;
+      vx = dir * Math.max(220, Math.abs(vx) * 0.6);
+      vy = -Math.max(500, Math.abs(vy) * 0.5);
+      if (store.state.sleeping) pet.react('angry', 1000);
+      else {
+        pet.play(Math.random() < 0.5 ? 'surprise' : 'joy');
+        store.update((s) => {
+          s.stats.ball++;
+          s.needs.fun = Math.min(100, s.needs.fun + 2);
+        });
+      }
+      sfx.boing();
+    }
+    if (Math.hypot(vx, vy) > 40) pet.lookAt(cx, cy);
+    draw();
+    if (dragging || Math.abs(vx) > 3 || vy !== 0 || y < fl) raf = requestAnimationFrame(step);
+    else raf = 0;
+  };
+  const run = () => {
+    if (!raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(step);
+    }
+  };
+  const vt = new VelocityTracker();
+  let grab = { x: 0, y: 0 };
+  let moved = 0;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    place();
+    sfx.unlock();
+    dragging = true;
+    moved = 0;
+    const r = roomEls.games.getBoundingClientRect();
+    grab = { x: e.clientX - r.left - x, y: e.clientY - r.top - y };
+    vt.reset();
+    vt.add(e.clientX, e.clientY);
+    el.setPointerCapture(e.pointerId);
+    run();
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const r = roomEls.games.getBoundingClientRect();
+    const nx = e.clientX - r.left - grab.x, ny = Math.min(floor(), e.clientY - r.top - grab.y);
+    moved += Math.hypot(nx - x, ny - y);
+    x = nx;
+    y = ny;
+    vt.add(e.clientX, e.clientY);
+  });
+  const release = () => {
+    if (!dragging) return;
+    dragging = false;
+    const v = vt.velocity();
+    if (moved < 6) kick();
+    else {
+      vx = Math.max(-2200, Math.min(2200, v.x));
+      vy = Math.max(-2200, Math.min(2200, v.y));
+    }
+    run();
+  };
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      kick();
+    }
+  });
+  function kick() {
+    place();
+    const p = pet.toScreen(150, 170);
+    const r = roomEls.games.getBoundingClientRect();
+    const dx = p.x - r.left - x;
+    vx = Math.sign(dx || -1) * (500 + Math.random() * 250);
+    vy = -(650 + Math.random() * 300);
+    run();
+  }
+  return { kick, place };
+})();
+
+// ---------------- Mensajes de ayuda ----------------
+const hinted = new Set<string>();
+function hintOnce(key: string, text: string) {
+  if (hinted.has(key)) return;
+  hinted.add(key);
+  toast(text);
+  window.setTimeout(() => hinted.delete(key), 6000);
+}
+
+const ARTICLES = [
+  'Art. 1: Todo Scuffy tiene derecho a mimos diarios.',
+  'Art. 2: La siesta es inviolable.',
+  'Art. 3: Nadie será privado de su postre sin motivo.',
+  'Art. 4: Se garantiza la libertad de saltar en el sofá.',
+  'Art. 5: Las cosquillas solo con consentimiento (y risas).',
+  'Art. 6: Los calcetines perdidos son patrimonio común.',
+];
+
+// ---------------- Tutorial y premio diario ----------------
+function tutorialSteps() {
+  const name = store.state.petName;
+  return [
+    { target: pet.el as Element, text: `¡Hola! Soy ${name}. Acaríciame deslizando el dedo por encima. Si me frotas la barriga… ¡me haces cosquillas!`, before: () => goTo(0) },
+    { target: controls as Element, text: 'Esta es la nevera. Arrastra la comida hasta mí para darme de comer.', before: () => goTo(0) },
+    { target: dock as Element, text: 'Desliza a los lados o toca estos botones para cambiar de habitación: baño, dormitorio, juegos y tienda.' },
+    { target: dockBtns[3] as Element, text: 'En la sala de juegos ganas monedas para comprarme ropa y accesorios. ¡Y vuelve cada día a por tu premio!' },
+  ];
+}
+
+function finishTutorial() {
+  store.update((s) => (s.tutorialDone = true));
+  store.persist();
+  checkDaily();
+}
+
+function checkDaily() {
+  if (document.body.classList.contains('in-game') || document.querySelector('.sheet-root') || document.querySelector('.coach')) return;
+  const probe = structuredClone(store.state);
+  const r = claimDaily(probe);
+  if (!r) return;
+  openDaily(r.count, () => {
+    const got = claimDaily(store.state);
+    if (got) {
+      store.emit();
+      store.persist();
+      sfx.coin();
+      toast(`+${got.coins} monedas · racha de ${got.count} ${got.count === 1 ? 'día' : 'días'}`, 'ok');
+    }
+  });
+}
+
+// ---------------- Logros ----------------
+function checkAchievements() {
+  const got = unlockAchievements(store.state);
+  if (!got.length) return;
+  store.persist();
+  sfx.levelUp();
+  got.forEach((a, i) => window.setTimeout(() => toast(`🏆 ${a.name} · +${a.reward} monedas`, 'ok'), i * 900));
+  refresh();
+}
+
 // ---------------- Arranque ----------------
-store.on(() => refresh());
+store.on(() => {
+  refresh();
+  checkAchievements();
+});
 refresh();
 goTo(0);
 renderControls();
 renderRoomChrome();
+updateSky();
+window.setInterval(updateSky, 30_000);
+requestAnimationFrame(() => ball.place());
+if (!store.state.tutorialDone) window.setTimeout(() => runTutorial(tutorialSteps(), finishTutorial), 400);
+else window.setTimeout(checkDaily, 600);
 
 // Simulación: cada segundo; guardado cada 5 s y al ocultar la página.
 let saveCounter = 0;
@@ -521,8 +836,31 @@ window.setInterval(() => {
 }, 1000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) store.persist();
-  else store.tick();
+  else {
+    store.tick();
+    updateSky();
+    checkDaily();
+  }
+  syncMusic();
 });
+
+// Sin zoom: ni pellizco ni doble toque (iOS ignora user-scalable=no).
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend'] as const) {
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+}
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => {
+  if ((e as TouchEvent & { scale?: number }).scale !== undefined && (e as TouchEvent & { scale: number }).scale !== 1) e.preventDefault();
+}, { passive: false });
+
+// App instalable y sin conexión
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  try {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {});
+  } catch {
+    /* marcos aislados: sin service worker */
+  }
+}
 window.addEventListener('pagehide', () => store.persist());
 
 void shake;

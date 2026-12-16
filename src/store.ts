@@ -27,7 +27,7 @@ class Store {
   tick(now = Date.now()) {
     const ms = now - this.state.lastTick;
     this.state.lastTick = now;
-    applyElapsed(this.state, ms);
+    applyElapsed(this.state, ms, now);
     this.emit();
   }
 

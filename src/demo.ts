@@ -1,4 +1,4 @@
-// Página de demo: las 12 expresiones y las 10 animaciones de PetCharacter.
+// Página de demo: las 12 expresiones y las animaciones de PetCharacter.
 import './styles.css';
 import { ANIMATIONS, ANIMATION_LABELS, MOODS, MOOD_LABELS, PetCharacter, type PetAnimation } from './pet/PetCharacter';
 import { h } from './ui/dom';
@@ -22,7 +22,7 @@ for (const m of MOODS) {
   const pet = new PetCharacter({ mood: m, animation: m === 'sleeping' ? 'sleep' : 'breathe' });
   moods.append(h('div', { class: 'demo-card', 'data-mood': m }, pet.el, h('b', {}, MOOD_LABELS[m]), h('code', {}, `mood="${m}"`)));
 }
-root.append(moods, h('h2', {}, '10 animaciones (animation) · toca para repetir'));
+root.append(moods, h('h2', {}, `${ANIMATIONS.length} animaciones (animation)`+' · toca para repetir'));
 const anims = h('div', { class: 'demo-grid' });
 for (const a of ANIMATIONS) {
   const pet = new PetCharacter({ mood: a === 'sleep' ? 'sleeping' : a === 'sad' ? 'sad' : 'normal', animation: a });

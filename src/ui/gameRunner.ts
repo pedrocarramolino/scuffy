@@ -225,6 +225,7 @@ export async function runGame(meta: GameMeta, hooks: RunnerHooks) {
     store.update((s) => {
       registerPlay(s, meta.id);
       s.coins += reward.coins;
+      s.stats.coinsEarned += reward.coins;
       s.xp += reward.xp;
       if (reward.isRecord) s.records[meta.id] = ctx.score;
       s.needs.fun = Math.min(100, s.needs.fun + 8 + reward.normalized * 12);

@@ -13,8 +13,10 @@ export default (): MiniGame => {
   let windTarget = 0;
   const KX = 110;
   let tail: { x: number; y: number }[] = [];
+  let started = false;
 
   function flap() {
+    started = true;
     vy = -330;
     c.sfx.tone(600, 0.06, 'triangle', 0.07, 800);
   }
@@ -25,6 +27,12 @@ export default (): MiniGame => {
       tail = Array.from({ length: 8 }, (_, i) => ({ x: KX - i * 8, y: y + i * 6 }));
     },
     update(dt) {
+      if (!started) {
+        // flota esperando el primer toque
+        y = 300 + Math.sin(c.time * 3) * 8;
+        for (const p of tail) p.y += (y + 20 - p.y) * Math.min(1, dt * 6);
+        return;
+      }
       const speed = 150 + c.time * 2;
       windT -= dt;
       if (windT <= 0) {
@@ -112,6 +120,7 @@ export default (): MiniGame => {
       g.restore();
       tail.forEach((p, i) => circle(g, p.x, p.y, 4, i % 2 ? '#FFD95A' : '#4A90E2', false));
       txt(g, String(c.score), 180, 50, 36, '#fff');
+      if (!started) txt(g, 'Toca para hacerla subir', 180, 200, 22, '#291D19');
     },
     input(e) {
       if (e.type === 'down' || (e.type === 'key' && e.down && (e.key === ' ' || e.key === 'ArrowUp'))) flap();

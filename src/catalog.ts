@@ -1,4 +1,4 @@
-export type Category = 'skin' | 'head' | 'face' | 'neck' | 'bg' | 'food';
+export type Category = 'skin' | 'head' | 'face' | 'neck' | 'hand' | 'bg' | 'food';
 
 export interface Item {
   id: string;
@@ -14,6 +14,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   head: 'Cabeza',
   face: 'Cara',
   neck: 'Cuello',
+  hand: 'En las manos',
   bg: 'Fondos',
   food: 'Comida',
 };
@@ -30,6 +31,9 @@ export const ITEMS: Item[] = [
   { id: 'head-lazo', name: 'Lazo', category: 'head', price: 40 },
   { id: 'head-gorro', name: 'Gorro de lana', category: 'head', price: 80 },
   { id: 'head-chistera', name: 'Sombrero de copa', category: 'head', price: 250 },
+  { id: 'head-flor', name: 'Flor', category: 'head', price: 55 },
+  { id: 'head-boina', name: 'Boina', category: 'head', price: 95 },
+  { id: 'head-chef', name: 'Gorro de chef', category: 'head', price: 140 },
   { id: 'head-corona', name: 'Corona', category: 'head', price: 800, level: 10 },
 
   { id: 'face-gafas', name: 'Gafas redondas', category: 'face', price: 50 },
@@ -39,7 +43,12 @@ export const ITEMS: Item[] = [
 
   { id: 'neck-pajarita', name: 'Pajarita', category: 'neck', price: 45 },
   { id: 'neck-bufanda', name: 'Bufanda', category: 'neck', price: 90 },
+  { id: 'neck-panuelo', name: 'Pañuelo', category: 'neck', price: 70 },
   { id: 'neck-collar', name: 'Collar con cascabel', category: 'neck', price: 150 },
+
+  { id: 'hand-globo', name: 'Globo', category: 'hand', price: 110 },
+  { id: 'hand-libro', name: 'Libro Constitucional', category: 'hand', price: 320, level: 4 },
+  { id: 'hand-trompeta', name: 'Trompeta', category: 'hand', price: 380, level: 5 },
 
   { id: 'bg-playa', name: 'Playa', category: 'bg', price: 150 },
   { id: 'bg-bosque', name: 'Bosque', category: 'bg', price: 150 },

@@ -107,3 +107,65 @@ describe('niveles y nombre', () => {
     expect(s.daily.date).toBe(dayKey(t));
   });
 });
+
+import { claimDaily, exportSave, importSave, nightFactor } from '../src/state';
+import { unlockAchievements } from '../src/achievements';
+
+describe('premio diario', () => {
+  it('cobra una vez al día y mantiene la racha si entras al día siguiente', () => {
+    const s = createInitialState(0);
+    const d1 = new Date(2026, 5, 1, 10).getTime();
+    expect(claimDaily(s, d1)).toEqual({ coins: 10, count: 1 });
+    expect(claimDaily(s, d1 + 3600_000)).toBeNull();
+    expect(claimDaily(s, new Date(2026, 5, 2, 9).getTime())).toEqual({ coins: 15, count: 2 });
+    // un día sin entrar: vuelve a empezar
+    expect(claimDaily(s, new Date(2026, 5, 4, 9).getTime())).toEqual({ coins: 10, count: 1 });
+    expect(s.coins).toBe(50 + 10 + 15 + 10);
+  });
+});
+
+describe('noche', () => {
+  it('de noche las necesidades bajan más despacio', () => {
+    expect(nightFactor(new Date(2026, 0, 1, 3).getTime())).toBeLessThan(1);
+    expect(nightFactor(new Date(2026, 0, 1, 15).getTime())).toBe(1);
+    const day = createInitialState(0);
+    const night = createInitialState(0);
+    applyElapsed(day, 4 * 3600_000, new Date(2026, 0, 1, 16).getTime());
+    applyElapsed(night, 4 * 3600_000, new Date(2026, 0, 1, 5).getTime());
+    expect(night.needs.hunger).toBeGreaterThan(day.needs.hunger);
+  });
+});
+
+describe('copia de seguridad', () => {
+  it('exporta e importa la partida (con tildes y eñes)', () => {
+    const s = createInitialState(0);
+    s.petName = 'Ñoño Pérez';
+    s.coins = 777;
+    s.inventory.push('hand-libro');
+    const back = importSave(exportSave(s), 5)!;
+    expect(back.petName).toBe('Ñoño Pérez');
+    expect(back.coins).toBe(777);
+    expect(back.inventory).toContain('hand-libro');
+  });
+  it('rechaza códigos inválidos', () => {
+    expect(importSave('hola')).toBeNull();
+    expect(importSave('SCUFFY1.@@@')).toBeNull();
+  });
+});
+
+describe('logros', () => {
+  it('se desbloquean una sola vez y dan monedas', () => {
+    const s = createInitialState(0);
+    s.stats.fed = 1;
+    const got = unlockAchievements(s);
+    expect(got.map((a) => a.id)).toContain('primer-bocado');
+    expect(s.coins).toBe(60);
+    expect(unlockAchievements(s)).toHaveLength(0);
+  });
+  it('las partidas antiguas no ven el tutorial y tienen estadísticas a cero', () => {
+    const s = migrate({ petName: 'Bolita', coins: 10 });
+    expect(s.tutorialDone).toBe(true);
+    expect(s.stats.fed).toBe(0);
+    expect(s.equipped.hand).toBeNull();
+  });
+});

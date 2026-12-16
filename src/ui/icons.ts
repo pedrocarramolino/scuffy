@@ -10,6 +10,8 @@ export const ICON = {
   cart: S('<path d="M4 8 h6 l5 22 h22 l5 -16 h-29"/><circle cx="18" cy="38" r="3"/><circle cx="33" cy="38" r="3"/>'),
   heal: S('<rect x="8" y="8" width="32" height="32" rx="8" fill="#fff"/><path d="M24 15 v18 M15 24 h18" stroke-width="6"/>'),
   coin: S('<circle cx="24" cy="24" r="17" fill="#FFD95A"/><circle cx="24" cy="24" r="11"/><path d="M24 18 v12"/>'),
+  trophy: S('<path d="M15 8 h18 v10 a9 9 0 0 1 -18 0z" fill="#FFD95A"/><path d="M15 11 h-6 a6 6 0 0 0 7 9 M33 11 h6 a6 6 0 0 1 -7 9 M24 27 v7 M16 40 h16 l-2 -6 h-12z"/>'),
+  ball: S('<circle cx="24" cy="24" r="17" fill="#fff"/><path d="M24 7 a17 17 0 0 1 0 34 a9 17 0 0 1 0 -34z" fill="#E85A4F"/><path d="M7.5 20 q16.5 5 33 0"/>'),
   gear: S('<circle cx="24" cy="24" r="7"/><path d="M24 4 v7 M24 37 v7 M4 24 h7 M37 24 h7 M10 10 l5 5 M33 33 l5 5 M38 10 l-5 5 M15 33 l-5 5"/>'),
   pencil: S('<path d="M10 38 l2 -9 20 -20 7 7 -20 20z" fill="#FFE07A"/><path d="M28 13 l7 7"/>'),
   lock: S('<rect x="11" y="21" width="26" height="20" rx="5" fill="#E9E2DA"/><path d="M16 21 v-6 a8 8 0 0 1 16 0 v6"/>'),

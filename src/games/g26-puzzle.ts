@@ -6,6 +6,7 @@ const SIZE = 330;
 const T = SIZE / N;
 const OX = (360 - SIZE) / 2, OY = 140;
 const MOVES = 500;
+const LIMIT = 300;
 
 export default (): MiniGame => {
   let c: GameCtx;
@@ -64,10 +65,10 @@ export default (): MiniGame => {
     },
     update(dt) {
       anim = anim.filter((a) => (a.t += dt * 9) < 1);
-      c.hud(`Movimientos: ${moves}`);
+      c.hud(`${moves} mov. · ⏱ ${Math.max(0, Math.ceil(LIMIT - c.time))}s`);
       c.setScore(solved ? 100 + Math.floor(moves / 5) : correct() * 2);
       if (solved && anim.length === 0) c.end();
-      if (moves <= 0 && !solved) c.end();
+      if ((moves <= 0 || c.time >= LIMIT) && !solved) c.end();
     },
     render(g) {
       g.fillStyle = '#F4EDE5';

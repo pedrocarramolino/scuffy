@@ -3,11 +3,13 @@ import { BACKGROUNDS, CATEGORY_LABELS, ITEMS, type Category, type Item } from '.
 import { coinRange, TIERS, TIER_ORDER, type Tier } from '../economy';
 import { GAMES, GAME_BY_ID } from '../games/registry';
 import type { GameMeta } from '../games/framework';
-import { accessorySlot, accessorySVG, SLOT_PREVIEW } from '../pet/accessories';
+import { accessoryPreviewBox, accessorySVG } from '../pet/accessories';
 import { PetCharacter } from '../pet/PetCharacter';
-import { createInitialState, levelFromXp, validateName } from '../state';
+import { createInitialState, DAILY_REWARDS, exportSave, importSave, levelFromXp, validateName } from '../state';
+import { ACHIEVEMENTS } from '../achievements';
+import { sunTimes, approxPlace } from '../sky';
 import { store } from '../store';
-import { sfx } from '../audio';
+import { music, sfx } from '../audio';
 import { h } from './dom';
 import { FOOD_ICON, ICON } from './icons';
 import { shake, Sheet, toast } from './sheet';
@@ -24,8 +26,7 @@ function itemPreview(it: Item): HTMLElement {
   } else if (it.category === 'food') {
     box.innerHTML = FOOD_ICON[it.id] ?? '';
   } else {
-    const slot = accessorySlot(it.id)!;
-    box.innerHTML = `<svg viewBox="${SLOT_PREVIEW[slot]}" aria-hidden="true">${accessorySVG(it.id)}</svg>`;
+    box.innerHTML = `<svg viewBox="${accessoryPreviewBox(it.id)}" aria-hidden="true">${accessorySVG(it.id)}</svg>`;
   }
   return box;
 }
@@ -139,11 +140,12 @@ export function openWardrobe(onChange?: () => void) {
     { key: 'head', cat: 'head', label: 'Cabeza' },
     { key: 'face', cat: 'face', label: 'Cara' },
     { key: 'neck', cat: 'neck', label: 'Cuello' },
+    { key: 'hand', cat: 'hand', label: 'En las manos' },
     { key: 'bg', cat: 'bg', label: 'Fondo' },
   ];
 
   function render() {
-    pet.setEquipped({ skin: draft.skin, head: draft.head, face: draft.face, neck: draft.neck });
+    pet.setEquipped({ skin: draft.skin, head: draft.head, face: draft.face, neck: draft.neck, hand: draft.hand });
     stage.style.background = draft.bg ? BACKGROUNDS[draft.bg] : '';
     sections.replaceChildren(
       ...slots.map(({ key, cat, label }) => {
@@ -300,21 +302,117 @@ export function openRename(onDone?: () => void) {
 }
 
 // ---------------- Ajustes ----------------
-export function openSettings(onChange: () => void) {
-  const sheet = new Sheet('Ajustes');
+export function openSettings(onChange: () => void, opts: { onTutorial?: () => void; onSky?: () => void } = {}) {
+  const sheet = new Sheet('Ajustes', { className: 'tall' });
   const debug = new URLSearchParams(location.search).has('debug');
-  const soundBtn = h('button', { class: 'btn', role: 'switch' });
-  const paintSound = () => {
-    soundBtn.textContent = store.state.sound ? 'Sonido: activado' : 'Sonido: desactivado';
-    soundBtn.setAttribute('aria-checked', String(store.state.sound));
+
+  const slider = (label: string, get: () => number, set: (v: number) => void) => {
+    const out = h('span', { class: 'muted small' });
+    const input = h('input', { type: 'range', min: '0', max: '100', step: '5', class: 'range', 'aria-label': label }) as HTMLInputElement;
+    const paint = () => {
+      input.value = String(Math.round(get() * 100));
+      out.textContent = get() === 0 ? 'Apagado' : `${Math.round(get() * 100)} %`;
+      input.style.setProperty('--fill', `${input.value}%`);
+    };
+    input.addEventListener('input', () => {
+      set(Number(input.value) / 100);
+      paint();
+    });
+    input.addEventListener('change', () => store.persist());
+    paint();
+    return h('label', { class: 'setting' }, h('span', { class: 'setting-label' }, label, out), input);
   };
-  soundBtn.addEventListener('click', () => {
-    store.update((s) => (s.sound = !s.sound));
-    sfx.enabled = store.state.sound;
-    store.persist();
-    paintSound();
+
+  const musicSlider = slider('Música', () => store.state.musicVolume, (v) => {
+    store.update((s) => (s.musicVolume = v));
+    sfx.unlock();
+    onChange();
   });
-  paintSound();
+  const sfxSlider = slider('Efectos', () => store.state.sfxVolume, (v) => {
+    store.update((s) => {
+      s.sfxVolume = v;
+      s.sound = v > 0;
+    });
+    sfx.enabled = v > 0;
+    sfx.setVolumes(v, store.state.musicVolume);
+    sfx.tap();
+  });
+
+  // Cielo: ubicación
+  const skyInfo = h('p', { class: 'muted small' });
+  const paintSky = () => {
+    const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
+    const place = store.state.place ?? approxPlace(tz, new Date().getTimezoneOffset());
+    const t = sunTimes(new Date(), place);
+    const f = (d: Date | null) => (d ? d.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : '—');
+    skyInfo.textContent = `${store.state.place ? 'Tu ubicación' : 'Ubicación aproximada (por tu zona horaria)'} · hoy amanece a las ${f(t.rise)} y anochece a las ${f(t.set)}.`;
+  };
+  paintSky();
+  const locBtn = h('button', { class: 'btn small' }, store.state.place ? 'Usar ubicación aproximada' : 'Usar mi ubicación exacta');
+  locBtn.addEventListener('click', () => {
+    if (store.state.place) {
+      store.update((s) => (s.place = null));
+      store.persist();
+      locBtn.textContent = 'Usar mi ubicación exacta';
+      paintSky();
+      opts.onSky?.();
+      return;
+    }
+    if (!navigator.geolocation) return toast('Este navegador no da la ubicación', 'warn');
+    locBtn.textContent = 'Buscando…';
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        // redondeado: basta para el cielo y no guarda tu posición exacta
+        store.update((s) => (s.place = { lat: Math.round(p.coords.latitude * 10) / 10, lon: Math.round(p.coords.longitude * 10) / 10 }));
+        store.persist();
+        locBtn.textContent = 'Usar ubicación aproximada';
+        paintSky();
+        opts.onSky?.();
+        toast('Cielo ajustado a tu ubicación', 'ok');
+      },
+      () => {
+        locBtn.textContent = 'Usar mi ubicación exacta';
+        toast('No se pudo obtener la ubicación', 'warn');
+      },
+      { maximumAge: 3600_000, timeout: 10_000 },
+    );
+  });
+
+  // Copia de seguridad
+  const codeBox = h('textarea', { class: 'code-box', rows: '3', 'aria-label': 'Código de la partida', spellcheck: 'false', autocomplete: 'off', placeholder: 'Pega aquí un código SCUFFY1.… para recuperar una partida' }) as HTMLTextAreaElement;
+  const copyBtn = h('button', { class: 'btn small' }, 'Copiar mi código');
+  copyBtn.addEventListener('click', async () => {
+    store.persist();
+    const code = exportSave(store.state);
+    codeBox.value = code;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('Código copiado. Guárdalo en un lugar seguro.', 'ok');
+    } catch {
+      codeBox.focus();
+      codeBox.select();
+      toast('Selecciona el código y cópialo', 'warn');
+    }
+  });
+  const restoreBtn = h('button', { class: 'btn small' }, 'Recuperar partida');
+  restoreBtn.addEventListener('click', () => {
+    const st = importSave(codeBox.value);
+    if (!st) {
+      shake(codeBox);
+      return toast('Ese código no es válido', 'warn');
+    }
+    if (!restoreBtn.dataset.armed) {
+      restoreBtn.dataset.armed = '1';
+      restoreBtn.textContent = `¿Cambiar a ${st.petName} (${st.coins} monedas)? Pulsa otra vez`;
+      return;
+    }
+    store.reset(st);
+    sfx.enabled = st.sound;
+    onChange();
+    sheet.close();
+    toast(`¡${st.petName} ha vuelto!`, 'ok');
+  });
+
   const reset = h('button', {
     class: 'btn danger',
     onclick: () => {
@@ -329,9 +427,33 @@ export function openSettings(onChange: () => void) {
       }
     },
   }, 'Empezar de cero');
+
   sheet.body.append(
-    h('button', { class: 'btn', onclick: () => { sheet.close(true); openRename(onChange); } }, `Cambiar nombre (${store.state.petName})`),
-    soundBtn,
+    h('section', { class: 'settings-group' },
+      h('h3', {}, 'Sonido'),
+      musicSlider,
+      sfxSlider,
+    ),
+    h('section', { class: 'settings-group' },
+      h('h3', {}, 'Cielo'),
+      h('p', { class: 'small' }, 'Las habitaciones amanecen y anochecen con la hora real de donde estés.'),
+      skyInfo,
+      locBtn,
+    ),
+    h('section', { class: 'settings-group' },
+      h('h3', {}, 'Copia de seguridad'),
+      h('p', { class: 'small' }, 'La partida se guarda en este navegador. Copia tu código para no perderla o para llevarla a otro móvil.'),
+      codeBox,
+      h('div', { class: 'row-btns' }, copyBtn, restoreBtn),
+    ),
+    h('section', { class: 'settings-group' },
+      h('h3', {}, 'Más'),
+      h('div', { class: 'row-btns' },
+        h('button', { class: 'btn small', onclick: () => { sheet.close(true); openRename(onChange); } }, `Cambiar nombre (${store.state.petName})`),
+        h('button', { class: 'btn small', onclick: () => { sheet.close(true); openAchievements(); } }, 'Logros'),
+        opts.onTutorial ? h('button', { class: 'btn small', onclick: () => { sheet.close(true); opts.onTutorial!(); } }, 'Ver tutorial') : '',
+      ),
+    ),
     debug
       ? h('div', { class: 'debug' },
           h('h3', {}, 'Depuración'),
@@ -342,6 +464,57 @@ export function openSettings(onChange: () => void) {
         )
       : '',
     reset,
+  );
+  sheet.open();
+  void music;
+}
+
+// ---------------- Logros ----------------
+export function openAchievements() {
+  const sheet = new Sheet('Logros', { className: 'tall' });
+  const s = store.state;
+  const done = ACHIEVEMENTS.filter((a) => s.achievements.includes(a.id)).length;
+  sheet.body.append(
+    h('p', { class: 'muted' }, `${done} de ${ACHIEVEMENTS.length} conseguidos · racha actual: ${s.streak.count} ${s.streak.count === 1 ? 'día' : 'días'}`),
+    h('ul', { class: 'ach-list' },
+      ...ACHIEVEMENTS.map((a) => {
+        const got = s.achievements.includes(a.id);
+        const p = got ? 1 : a.progress?.(s) ?? 0;
+        return h('li', { class: `ach ${got ? 'got' : ''}` },
+          h('span', { class: 'ach-icon', html: got ? ICON.trophy : ICON.lock }),
+          h('div', { class: 'ach-info' },
+            h('div', { class: 'ach-name' }, a.name),
+            h('div', { class: 'muted small' }, a.desc),
+            got ? '' : h('div', { class: 'ach-bar' }, h('span', { style: `width:${(p * 100).toFixed(0)}%` })),
+          ),
+          h('span', { class: 'mini-coins', html: `${ICON.coin}${a.reward}` }),
+        );
+      }),
+    ),
+  );
+  sheet.open();
+}
+
+// ---------------- Premio diario ----------------
+export function openDaily(count: number, onClaim: () => void) {
+  const sheet = new Sheet('Premio diario');
+  const day = ((count - 1) % DAILY_REWARDS.length) + 1;
+  const claim = h('button', { class: 'btn primary big' }, `Recoger ${DAILY_REWARDS[day - 1]} monedas`);
+  claim.addEventListener('click', () => {
+    onClaim();
+    sheet.close();
+  });
+  sheet.body.append(
+    h('p', {}, count > 1 ? `¡${count} días seguidos cuidando de ${store.state.petName}!` : `¡Hola de nuevo! ${store.state.petName} te estaba esperando.`),
+    h('div', { class: 'daily-row' },
+      ...DAILY_REWARDS.map((c, i) => h('div', { class: `daily-day ${i + 1 < day ? 'past' : ''} ${i + 1 === day ? 'today' : ''}` },
+        h('span', { class: 'small' }, `Día ${i + 1}`),
+        h('span', { html: ICON.coin }),
+        h('b', {}, String(c)),
+      )),
+    ),
+    h('p', { class: 'muted small' }, 'Entra cada día para no perder la racha. El séptimo día hay premio gordo.'),
+    h('div', { class: 'sheet-actions' }, claim),
   );
   sheet.open();
 }

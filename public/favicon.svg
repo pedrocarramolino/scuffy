@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#F4EDE5"/><path d="M14 22 Q12 8 20 4 Q28 8 32 14Z M50 22 Q52 8 44 4 Q36 8 32 14Z" fill="#88695D" stroke="#291D19" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 10 C48 10 58 24 58 42 C58 56 52 58 44 58 L20 58 C12 58 6 56 6 42 C6 24 16 10 32 10Z" fill="#A98778" stroke="#291D19" stroke-width="3"/><ellipse cx="21" cy="32" rx="12" ry="9" fill="#49332D"/><ellipse cx="43" cy="32" rx="12" ry="9" fill="#49332D"/><circle cx="23" cy="31" r="7" fill="#fff" stroke="#291D19" stroke-width="1.5"/><circle cx="41" cy="31" r="7" fill="#fff" stroke="#291D19" stroke-width="1.5"/><circle cx="23" cy="31" r="4.5" fill="#168FC0"/><circle cx="41" cy="31" r="4.5" fill="#168FC0"/><circle cx="23" cy="31" r="2.7" fill="#101010"/><circle cx="41" cy="31" r="2.7" fill="#101010"/><ellipse cx="32" cy="52" rx="20" ry="8" fill="#F4EDE5"/><path d="M29 41 h6 l-3 3z" fill="#101010"/><path d="M28 46 q4 3 8 0" fill="none" stroke="#291D19" stroke-width="2" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#F3ECE4"/>
+  <g transform="translate(512 520) scale(1.1) translate(-512 -479)">
+  <!-- orejas -->
+  <path d="M262 420 C246 300 270 214 330 182 C380 206 430 262 462 330 Z" fill="#8C6E62"/>
+  <path d="M762 420 C778 300 754 214 694 182 C644 206 594 262 562 330 Z" fill="#8C6E62"/>
+  <!-- cabeza -->
+  <path d="M512 270 C700 270 800 400 812 560 C822 700 760 772 640 776 L384 776 C264 772 202 700 212 560 C224 400 324 270 512 270 Z" fill="#A98778"/>
+  <!-- barriga -->
+  <path d="M332 776 C360 690 430 650 512 650 C594 650 664 690 692 776 Z" fill="#EFE5DA"/>
+  <!-- antifaz -->
+  <path d="M268 520 C268 456 330 430 404 440 C450 446 484 466 512 486 C540 466 574 446 620 440 C694 430 756 456 756 520 C756 584 700 610 630 606 C576 603 544 584 512 562 C480 584 448 603 394 606 C324 610 268 584 268 520 Z" fill="#4A342E"/>
+  <!-- ojos -->
+  <circle cx="404" cy="522" r="58" fill="#FFFFFF"/>
+  <circle cx="620" cy="522" r="58" fill="#FFFFFF"/>
+  <circle cx="410" cy="526" r="38" fill="#168FC0"/>
+  <circle cx="626" cy="526" r="38" fill="#168FC0"/>
+  <circle cx="410" cy="526" r="20" fill="#1A1412"/>
+  <circle cx="626" cy="526" r="20" fill="#1A1412"/>
+  <circle cx="424" cy="510" r="10" fill="#FFFFFF"/>
+  <circle cx="640" cy="510" r="10" fill="#FFFFFF"/>
+  <!-- nariz -->
+  <path d="M492 600 Q512 592 532 600 Q526 620 512 622 Q498 620 492 600 Z" fill="#1A1412"/>
+  </g>
+</svg>
