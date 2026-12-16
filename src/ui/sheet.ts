@@ -15,11 +15,20 @@ export class Sheet {
   private lastFocus: Element | null = null;
   private onCloseCb?: () => void;
 
-  constructor(title: string, opts: { onClose?: () => void; className?: string } = {}) {
+  readonly extra: HTMLDivElement;
+
+  constructor(title: string, opts: { onClose?: () => void; className?: string; icon?: string; accent?: string; subtitle?: string } = {}) {
     this.onCloseCb = opts.onClose;
     this.body = h('div', { class: 'sheet-body' });
-    const closeBtn = h('button', { class: 'icon-btn', 'aria-label': 'Cerrar', html: ICON.close, onclick: () => this.close() });
-    const handle = h('div', { class: 'sheet-head' }, h('div', { class: 'grabber', 'aria-hidden': 'true' }), h('h2', {}, title), closeBtn);
+    this.extra = h('div', { class: 'sheet-extra' });
+    const closeBtn = h('button', { class: 'sheet-close', 'aria-label': 'Cerrar', html: ICON.close, onclick: () => this.close() });
+    const handle = h('div', { class: 'sheet-head' },
+      h('div', { class: 'grabber', 'aria-hidden': 'true' }),
+      opts.icon ? h('span', { class: 'sheet-icon', style: `--accent:${opts.accent ?? '#FFD95A'}`, html: opts.icon, 'aria-hidden': 'true' }) : null,
+      h('div', { class: 'sheet-titles' }, h('h2', {}, title), opts.subtitle ? h('p', { class: 'sheet-sub' }, opts.subtitle) : null),
+      this.extra,
+      closeBtn,
+    );
     this.panel = h('div', { class: `sheet ${opts.className ?? ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, handle, this.body);
     this.scrim = h('div', { class: 'scrim', onclick: () => this.close() });
     this.el = h('div', { class: 'sheet-root' }, this.scrim, this.panel);
@@ -41,7 +50,8 @@ export class Sheet {
     this.height = this.panel.getBoundingClientRect().height;
     this.y.set(1);
     this.y.to(0, { damping: 1, response: 0.34 });
-    (this.panel.querySelector('button, [tabindex], input') as HTMLElement | null)?.focus({ preventScroll: true });
+    this.panel.tabIndex = -1;
+    this.panel.focus({ preventScroll: true });
     return this;
   }
 

@@ -16,8 +16,15 @@ import { shake, Sheet, toast } from './sheet';
 
 const level = () => levelFromXp(store.state.xp);
 
+const CAT_ICON: Record<Category, string> = {
+  skin: ICON.shirt, head: ICON.hat, face: ICON.glasses, neck: ICON.bowtie, hand: ICON.balloon, bg: ICON.picture, food: ICON.apple,
+};
+const CAT_TINT: Record<Category, string> = {
+  skin: '#FBE3EA', head: '#FDEBD3', face: '#E2F0F8', neck: '#EDE3F8', hand: '#FCE6E2', bg: '#E2F3E6', food: '#FFF3D6',
+};
+
 function itemPreview(it: Item): HTMLElement {
-  const box = h('div', { class: 'item-preview' });
+  const box = h('div', { class: 'item-preview', style: `--tint:${CAT_TINT[it.category]}` });
   if (it.category === 'skin') {
     const pet = new PetCharacter({ static: true, equipped: { skin: it.id }, mood: 'happy', label: it.name });
     box.appendChild(pet.el);
@@ -33,10 +40,10 @@ function itemPreview(it: Item): HTMLElement {
 
 // ---------------- Tienda ----------------
 export function openShop(start: Category = 'skin', onChange?: () => void) {
-  const sheet = new Sheet('Tienda', { className: 'tall' });
+  const sheet = new Sheet('Tienda', { className: 'tall', icon: ICON.cart, accent: '#FFD95A' });
   const cats = Object.keys(CATEGORY_LABELS) as Category[];
   let cat = start;
-  const tabs = h('div', { class: 'tabs', role: 'tablist' });
+  const tabs = h('div', { class: 'seg', role: 'tablist' });
   const grid = h('div', { class: 'item-grid' });
   const coins = h('div', { class: 'pill coins' });
 
@@ -44,10 +51,12 @@ export function openShop(start: Category = 'skin', onChange?: () => void) {
     coins.innerHTML = `${ICON.coin}<span>${store.state.coins}</span>`;
     tabs.replaceChildren(
       ...cats.map((c) =>
-        h('button', { class: `tab ${c === cat ? 'on' : ''}`, role: 'tab', 'aria-selected': String(c === cat), onclick: () => { cat = c; render(); } }, CATEGORY_LABELS[c]),
+        h('button', { class: `seg-btn ${c === cat ? 'on' : ''}`, role: 'tab', 'aria-selected': String(c === cat), onclick: () => { cat = c; sfx.tap(); render(); grid.scrollIntoView?.({ block: 'nearest' }); } },
+          h('span', { class: 'seg-ico', html: CAT_ICON[c] }), CATEGORY_LABELS[c]),
       ),
     );
     grid.replaceChildren(...ITEMS.filter((i) => i.category === cat).map(card));
+    tabs.querySelector('.on')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   }
 
   function card(it: Item) {
@@ -55,14 +64,14 @@ export function openShop(start: Category = 'skin', onChange?: () => void) {
     const owned = it.category === 'food' ? false : s.inventory.includes(it.id);
     const locked = (it.level ?? 1) > level();
     const equipped = owned && Object.values(s.equipped).includes(it.id);
-    const btn = h('button', { class: `btn small ${owned ? '' : 'primary'}` });
+    const btn = h('button', { class: `buy ${owned ? 'owned' : ''} ${equipped ? 'equipped' : ''}` });
     if (locked) {
       btn.innerHTML = `${ICON.lock}<span>Nivel ${it.level}</span>`;
       btn.disabled = true;
     } else if (it.category === 'food') {
       btn.innerHTML = `${ICON.coin}<span>${it.price}</span>`;
     } else if (owned) {
-      btn.textContent = equipped ? 'Puesto' : 'Equipar';
+      btn.innerHTML = equipped ? `${ICON.check}<span>Puesto</span>` : '<span>Ponérselo</span>';
       btn.disabled = equipped;
     } else btn.innerHTML = `${ICON.coin}<span>${it.price}</span>`;
     btn.addEventListener('click', () => {
@@ -70,12 +79,14 @@ export function openShop(start: Category = 'skin', onChange?: () => void) {
       buy(it, btn);
     });
     const count = it.category === 'food' ? s.food[it.id] ?? 0 : 0;
-    return h('div', { class: `item-card ${locked ? 'locked' : ''}` },
-      itemPreview(it),
+    const preview = itemPreview(it);
+    if (it.effect?.weight) preview.append(h('span', { class: `tag ${it.effect.weight > 0 ? 'junk' : 'healthy'}` }, it.effect.weight > 0 ? 'Engorda' : 'Sana'));
+    if (count) preview.append(h('span', { class: 'badge' }, `Tienes ${count}`));
+    if (equipped) preview.append(h('span', { class: 'badge on', html: ICON.check }));
+    return h('div', { class: `item-card ${locked ? 'locked' : ''} ${equipped ? 'is-on' : ''}` },
+      preview,
       h('div', { class: 'item-name' }, it.name),
-      it.effect ? h('div', { class: 'item-effect' }, effectText(it)) : null,
-      it.effect?.weight ? h('div', { class: `tag ${it.effect.weight > 0 ? 'junk' : 'healthy'}` }, it.effect.weight > 0 ? 'Engorda' : 'Sana') : null,
-      count ? h('div', { class: 'badge' }, `×${count}`) : null,
+      it.effect ? effectChips(it) : null,
       btn,
     );
   }
@@ -114,23 +125,26 @@ export function openShop(start: Category = 'skin', onChange?: () => void) {
     onChange?.();
   }
 
-  sheet.body.append(h('div', { class: 'sheet-top' }, tabs, coins), grid);
+  sheet.extra.append(coins);
+  sheet.body.append(h('div', { class: 'sheet-top' }, tabs), grid);
   render();
   sheet.open();
 }
 
-function effectText(it: Item) {
+function effectChips(it: Item) {
   const e = it.effect!;
-  const parts: string[] = [];
-  if (e.hunger) parts.push(`Hambre +${e.hunger}`);
-  if (e.fun) parts.push(`Diversión +${e.fun}`);
-  if (e.health) parts.push(`Salud +${e.health}`);
-  return parts.join(' · ');
+  const chip = (cls: string, icon: string, label: string, v: number) =>
+    h('span', { class: `fx-chip ${cls}`, title: label, 'aria-label': `${label} +${v}` }, h('span', { html: icon }), `+${v}`);
+  return h('div', { class: 'fx-chips' },
+    e.hunger ? chip('hunger', ICON.food, 'Hambre', e.hunger) : null,
+    e.fun ? chip('fun', ICON.smile, 'Diversión', e.fun) : null,
+    e.health ? chip('health', ICON.heart, 'Salud', e.health) : null,
+  );
 }
 
 // ---------------- Armario ----------------
 export function openWardrobe(onChange?: () => void) {
-  const sheet = new Sheet('Armario', { className: 'tall' });
+  const sheet = new Sheet('Armario', { className: 'tall', icon: ICON.shirt, accent: '#FBE3EA', subtitle: 'Pruébale cosas antes de decidir' });
   const s = store.state;
   const draft = { ...s.equipped };
   const pet = new PetCharacter({ equipped: draft, mood: 'happy', animation: 'idle', label: s.petName });
@@ -167,7 +181,7 @@ export function openWardrobe(onChange?: () => void) {
           ? h('button', { class: 'btn small ghost', onclick: () => { (draft as Record<string, string | null>)[key] = null; render(); } }, 'Quitar')
           : null;
         return h('section', { class: 'slot' },
-          h('div', { class: 'slot-head' }, h('h3', {}, label), remove),
+          h('div', { class: 'slot-head' }, h('span', { class: 'slot-ico', html: CAT_ICON[cat] }), h('h3', {}, label), remove),
           chips.length ? h('div', { class: 'chip-row' }, ...chips) : h('p', { class: 'muted small' }, 'Aún no tienes nada aquí. ¡Mira la tienda!'),
         );
       }),
@@ -200,9 +214,9 @@ export function openWardrobe(onChange?: () => void) {
 
 // ---------------- Sala de juegos ----------------
 export function openGameRoom(onPlay: (g: GameMeta) => void) {
-  const sheet = new Sheet('Sala de juegos', { className: 'tall' });
+  const sheet = new Sheet('Sala de juegos', { className: 'tall', icon: ICON.games, accent: '#CDEBD6', subtitle: `${GAMES.length} minijuegos para ganar monedas` });
   let filter: Tier | 'all' = 'all';
-  const filters = h('div', { class: 'tabs' });
+  const filters = h('div', { class: 'seg' });
   const list = h('div', { class: 'game-list' });
 
   function cardFor(g: GameMeta) {
@@ -211,6 +225,7 @@ export function openGameRoom(onPlay: (g: GameMeta) => void) {
     const rec = store.state.records[g.id];
     const btn = h('button', {
       class: `game-card ${locked ? 'locked' : ''}`,
+      style: `--tier:${t.color}`,
       'aria-label': `${g.name}, ${t.label}${locked ? `, se desbloquea en el nivel ${t.unlock}` : ''}`,
       onclick: () => {
         if (locked) {
@@ -247,32 +262,36 @@ export function openGameRoom(onPlay: (g: GameMeta) => void) {
   function render() {
     filters.replaceChildren(
       ...(['all', ...TIER_ORDER] as const).map((f) =>
-        h('button', { class: `tab ${filter === f ? 'on' : ''}`, onclick: () => { filter = f; render(); } }, f === 'all' ? 'Todos' : TIERS[f].label),
+        h('button', { class: `seg-btn ${filter === f ? 'on' : ''}`, onclick: () => { filter = f; sfx.tap(); render(); } },
+          f === 'all' ? null : h('span', { class: 'tier-dot', style: `background:${TIERS[f].color}` }), f === 'all' ? 'Todos' : TIERS[f].label),
       ),
     );
     const recent = store.state.recent.map((id) => GAME_BY_ID[id]).filter(Boolean);
     const groups = TIER_ORDER.filter((t) => filter === 'all' || filter === t);
     list.replaceChildren(
       filter === 'all' && recent.length
-        ? h('section', {}, h('h3', {}, 'Jugados recientemente'), h('div', { class: 'game-grid' }, ...recent.slice(0, 4).map(cardFor)))
+        ? h('section', {}, h('h3', { class: 'tier-head', style: '--tier:#8E5BD0' }, 'Jugados hace poco'), h('div', { class: 'game-grid' }, ...recent.slice(0, 4).map(cardFor)))
         : '',
       ...groups.map((t) =>
         h('section', {},
-          h('h3', {}, h('span', { class: 'tier-dot', style: `background:${TIERS[t].color}` }), `${TIERS[t].label} `, h('span', { class: 'muted small' }, level() < TIERS[t].unlock ? `· nivel ${TIERS[t].unlock}` : '')),
+          h('h3', { class: 'tier-head', style: `--tier:${TIERS[t].color}` },
+            h('span', {}, TIERS[t].label),
+            h('span', { class: 'tier-sub', html: level() < TIERS[t].unlock ? `${ICON.lock}Nivel ${TIERS[t].unlock}` : `${ICON.coin}${coinRange(t)} por partida` }),
+          ),
           h('div', { class: 'game-grid' }, ...GAMES.filter((g) => g.tier === t).map(cardFor)),
         ),
       ),
     );
   }
 
-  sheet.body.append(filters, list);
+  sheet.body.append(h('div', { class: 'sheet-top' }, filters), list);
   render();
   sheet.open();
 }
 
 // ---------------- Renombrar ----------------
 export function openRename(onDone?: () => void) {
-  const sheet = new Sheet('Nombre de tu mascota');
+  const sheet = new Sheet('Nombre de tu mascota', { icon: ICON.pencil, accent: '#FFF0C2' });
   const input = h('input', { class: 'text-input', value: store.state.petName, maxlength: '32', 'aria-label': 'Nombre', autocomplete: 'off' }) as HTMLInputElement;
   const err = h('p', { class: 'warn small', 'aria-live': 'polite' });
   const save = () => {
@@ -304,7 +323,7 @@ export function openRename(onDone?: () => void) {
 
 // ---------------- Ajustes ----------------
 export function openSettings(onChange: () => void, opts: { onTutorial?: () => void; onSky?: () => void } = {}) {
-  const sheet = new Sheet('Ajustes', { className: 'tall' });
+  const sheet = new Sheet('Ajustes', { className: 'tall', icon: ICON.gear, accent: '#E2E8EE' });
   const debug = new URLSearchParams(location.search).has('debug');
 
   const slider = (label: string, get: () => number, set: (v: number) => void) => {
@@ -431,28 +450,28 @@ export function openSettings(onChange: () => void, opts: { onTutorial?: () => vo
 
   sheet.body.append(
     h('section', { class: 'settings-group' },
-      h('h3', {}, 'Sonido'),
+      groupHead(ICON.music, '#EDE3F8', 'Sonido'),
       musicSlider,
       sfxSlider,
     ),
     h('section', { class: 'settings-group' },
-      h('h3', {}, 'Cielo'),
+      groupHead(ICON.sun, '#FFF0C2', 'Cielo'),
       h('p', { class: 'small' }, 'Las habitaciones amanecen y anochecen con la hora real de donde estés.'),
       skyInfo,
       locBtn,
     ),
     h('section', { class: 'settings-group' },
-      h('h3', {}, 'Copia de seguridad'),
+      groupHead(ICON.save, '#DDEFFA', 'Copia de seguridad'),
       h('p', { class: 'small' }, 'La partida se guarda en este navegador. Copia tu código para no perderla o para llevarla a otro móvil.'),
       codeBox,
       h('div', { class: 'row-btns' }, copyBtn, restoreBtn),
     ),
     h('section', { class: 'settings-group' },
-      h('h3', {}, 'Más'),
-      h('div', { class: 'row-btns' },
-        h('button', { class: 'btn small', onclick: () => { sheet.close(true); openRename(onChange); } }, `Cambiar nombre (${store.state.petName})`),
-        h('button', { class: 'btn small', onclick: () => { sheet.close(true); openAchievements(); } }, 'Logros'),
-        opts.onTutorial ? h('button', { class: 'btn small', onclick: () => { sheet.close(true); opts.onTutorial!(); } }, 'Ver tutorial') : '',
+      groupHead(ICON.dots, '#EFE8E1', 'Más'),
+      h('div', { class: 'list' },
+        listRow(ICON.pencil, 'Cambiar nombre', store.state.petName, () => { sheet.close(true); openRename(onChange); }),
+        listRow(ICON.trophy, 'Logros', `${store.state.achievements.length} de ${ACHIEVEMENTS.length}`, () => { sheet.close(true); openAchievements(); }),
+        opts.onTutorial ? listRow(ICON.star, 'Ver tutorial', '', () => { sheet.close(true); opts.onTutorial!(); }) : '',
       ),
     ),
     debug
@@ -472,11 +491,18 @@ export function openSettings(onChange: () => void, opts: { onTutorial?: () => vo
 
 // ---------------- Logros ----------------
 export function openAchievements() {
-  const sheet = new Sheet('Logros', { className: 'tall' });
+  const sheet = new Sheet('Logros', { className: 'tall', icon: ICON.trophy, accent: '#FFF0C2' });
   const s = store.state;
   const done = ACHIEVEMENTS.filter((a) => s.achievements.includes(a.id)).length;
+  const pct = done / ACHIEVEMENTS.length;
   sheet.body.append(
-    h('p', { class: 'muted' }, `${done} de ${ACHIEVEMENTS.length} conseguidos · racha actual: ${s.streak.count} ${s.streak.count === 1 ? 'día' : 'días'}`),
+    h('div', { class: 'ach-summary' },
+      h('div', { class: 'ring', style: `--p:${(pct * 100).toFixed(1)}` }, h('b', {}, `${done}`), h('span', {}, `de ${ACHIEVEMENTS.length}`)),
+      h('div', {},
+        h('div', { class: 'ach-summary-title' }, done === ACHIEVEMENTS.length ? '¡Los tienes todos!' : 'Logros conseguidos'),
+        h('div', { class: 'muted small' }, s.streak.count === 1 ? 'Racha actual: 1 día' : `Racha actual: ${s.streak.count} días seguidos`),
+      ),
+    ),
     h('ul', { class: 'ach-list' },
       ...ACHIEVEMENTS.map((a) => {
         const got = s.achievements.includes(a.id);
@@ -498,7 +524,7 @@ export function openAchievements() {
 
 // ---------------- Premio diario ----------------
 export function openDaily(count: number, onClaim: () => void) {
-  const sheet = new Sheet('Premio diario');
+  const sheet = new Sheet('Premio diario', { icon: ICON.star, accent: '#FFF0C2', subtitle: count > 1 ? `Racha de ${count} días` : 'Tu regalo de hoy' });
   const day = ((count - 1) % DAILY_REWARDS.length) + 1;
   const claim = h('button', { class: 'btn primary big' }, `Recoger ${DAILY_REWARDS[day - 1]} monedas`);
   claim.addEventListener('click', () => {
@@ -508,9 +534,9 @@ export function openDaily(count: number, onClaim: () => void) {
   sheet.body.append(
     h('p', {}, count > 1 ? `¡${count} días seguidos cuidando de ${store.state.petName}!` : `¡Hola de nuevo! ${store.state.petName} te estaba esperando.`),
     h('div', { class: 'daily-row' },
-      ...DAILY_REWARDS.map((c, i) => h('div', { class: `daily-day ${i + 1 < day ? 'past' : ''} ${i + 1 === day ? 'today' : ''}` },
-        h('span', { class: 'small' }, `Día ${i + 1}`),
-        h('span', { html: ICON.coin }),
+      ...DAILY_REWARDS.map((c, i) => h('div', { class: `daily-day ${i + 1 < day ? 'past' : ''} ${i + 1 === day ? 'today' : ''} ${i === 6 ? 'jackpot' : ''}` },
+        h('span', { class: 'daily-n' }, i + 1 === day ? 'Hoy' : `Día ${i + 1}`),
+        h('span', { class: 'daily-coin', html: i + 1 < day ? ICON.check : ICON.coin }),
         h('b', {}, String(c)),
       )),
     ),
@@ -518,6 +544,19 @@ export function openDaily(count: number, onClaim: () => void) {
     h('div', { class: 'sheet-actions' }, claim),
   );
   sheet.open();
+}
+
+function groupHead(icon: string, tint: string, title: string) {
+  return h('div', { class: 'group-head' }, h('span', { class: 'group-ico', style: `--accent:${tint}`, html: icon }), h('h3', {}, title));
+}
+
+function listRow(icon: string, label: string, value: string, onClick: () => void) {
+  return h('button', { class: 'list-row', onclick: onClick },
+    h('span', { class: 'list-ico', html: icon }),
+    h('span', { class: 'list-label' }, label),
+    value ? h('span', { class: 'list-value' }, value) : null,
+    h('span', { class: 'list-chev', html: ICON.right }),
+  );
 }
 
 function xpToNext(xp: number) {
