@@ -164,6 +164,8 @@ export class PetCharacter {
     rot: new Spring(0, 0.45, 0.55),
     gx: new Spring(0, 0.22, 1),
     gy: new Spring(0, 0.22, 1),
+    // Barriga que bota: muelle muy poco amortiguado que va con retraso respecto al cuerpo.
+    jig: new Spring(0, 0.3, 0.16),
   };
   private hop = { y: 0, v: 0, active: false };
   private blink = { next: 1.5 + Math.random() * 2, t: -1, b: 0 };
@@ -322,6 +324,12 @@ export class PetCharacter {
       this.applyTransforms();
     }
   }
+  /** Sacude la barriga (sólo se nota cuando está gordito). */
+  jiggle(strength = 1) {
+    if (this.reduced || this.isStatic) return;
+    this.sp.jig.velocity += 9 * strength * (Math.random() < 0.5 ? 1 : -1);
+  }
+
   private fat = 0;
   private fatTarget = 0;
 
@@ -728,6 +736,10 @@ export class PetCharacter {
     this.sp.gx.target = Math.max(-7, Math.min(7, gz[0] + pg[0]));
     this.sp.gy.target = Math.max(-7, Math.min(7, gz[1] + pg[1]));
 
+    // La barriga sigue al cuerpo con retraso: al aplastarse, saltar o respirar, bota.
+    const breath = sleeping ? 0 : Math.sin((this.t * 2 * Math.PI) / 3.2) * 0.12;
+    this.sp.jig.target = Math.max(-1.6, Math.min(1.6, (1 - this.sp.sy.value) * 9 + this.hop.y / 35 + breath));
+
     for (const s of Object.values(this.sp)) s.step(dt);
     this.updateEyes();
     this.applyTransforms(anim, sleeping);
@@ -752,14 +764,27 @@ export class PetCharacter {
     // Gordito: más ancho, un pelín más bajo y algo más pequeño para que quepa.
     const wide = 1 + 0.3 * this.fat;
     const k = 1 / (1 + 0.15 * this.fat);
-    const sx = this.sp.sx.value * ox * wide * k;
+    const sx0 = this.sp.sx.value * ox * wide * k;
     const sy = this.sp.sy.value * oy * (1 - 0.06 * this.fat) * k;
     this.q.chin.setAttribute('opacity', Math.max(0, (this.fat - 0.35) / 0.4).toFixed(2));
     const unwide = `translate(150 0) scale(${(1 / wide).toFixed(4)} 1) translate(-150 0)`;
     this.q.face.setAttribute('transform', unwide);
     this.q.accFace.setAttribute('transform', unwide);
     const belly = 1 + 0.3 * this.fat;
-    for (const b of [this.q.bellyA, this.q.bellyB]) b.setAttribute('ry', (BELLY.ry * belly).toFixed(1));
+    // Cuanto más gordito, más se mueve la barriga.
+    const flab = this.reduced || this.isStatic ? 0 : Math.max(0, Math.min(1, (this.fat - 0.2) / 0.55));
+    const j = Math.max(-1.6, Math.min(1.6, this.sp.jig.value)) * flab;
+    const bry = (BELLY.ry * belly * (1 + 0.09 * j)).toFixed(1);
+    const brx = (BELLY.rx * (1 - 0.035 * j)).toFixed(1);
+    const bcy = (BELLY.cy + 7 * j).toFixed(1);
+    for (const b of [this.q.bellyA, this.q.bellyB]) {
+      b.setAttribute('ry', bry);
+      b.setAttribute('rx', brx);
+      b.setAttribute('cy', bcy);
+    }
+    // El cuerpo entero se ensancha un pelín por abajo cuando la barriga cae.
+    const bulge = 1 + 0.025 * j;
+    const sx = sx0 * bulge;
     const rot = this.sp.rot.value;
     this.q.squash.setAttribute(
       'transform',

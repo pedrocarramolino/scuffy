@@ -180,6 +180,7 @@ function goTo(i: number, velocity = 0) {
       s.needs.fun = Math.min(100, s.needs.fun + 1.5);
       s.stats.petted++;
     });
+    if (belly) pet.jiggle(0.7);
     if (store.state.sleeping) return;
     // Frotar rápido la barriga = cosquillas
     if (belly && strokes >= 3) {
@@ -218,6 +219,7 @@ function tapPet() {
     sfx.bad();
     return;
   }
+  pet.jiggle(1);
   const hand = store.state.equipped.hand;
   if (hand === 'hand-trompeta') {
     sfx.trumpet();
