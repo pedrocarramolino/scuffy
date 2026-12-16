@@ -791,3 +791,7 @@ body { background: #F2F8EC; }
 .grow-note { margin: 0; text-align: center; font-family: var(--display); font-weight: 600; font-size: 1.1rem; }
 .level { flex-wrap: nowrap; white-space: nowrap; }
 .level .xp { width: 52px; flex: 0 0 auto; }
+.toasts { top: calc(var(--hud-h, 0px) + 12px); }
+.levelup-badge { width: 104px; height: 104px; border: 0; font-family: var(--display); font-weight: 600; color: #fff; background: radial-gradient(circle at 35% 30%, #B18BF0, #7A4FD0); box-shadow: 0 10px 26px rgba(122,79,208,.35), inset 0 -4px 0 rgba(0,0,0,.12); }
+body:has(.sheet-root) .toasts { top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.levelup-badge { flex: 0 0 auto; aspect-ratio: 1; height: 104px; width: 104px; min-height: 0; }

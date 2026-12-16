@@ -5,7 +5,7 @@ import { GAMES, GAME_BY_ID } from '../games/registry';
 import type { GameMeta } from '../games/framework';
 import { accessoryPreviewBox, accessorySVG } from '../pet/accessories';
 import { PetCharacter } from '../pet/PetCharacter';
-import { createInitialState, DAILY_REWARDS, exportSave, importSave, levelFromXp, validateName } from '../state';
+import { createInitialState, DAILY_REWARDS, exportSave, importSave, fatness, growthFromLevel, levelFromXp, validateName } from '../state';
 import { ACHIEVEMENTS } from '../achievements';
 import { sunTimes, approxPlace } from '../sky';
 import { store } from '../store';
@@ -147,7 +147,7 @@ export function openWardrobe(onChange?: () => void) {
   const sheet = new Sheet('Armario', { className: 'tall', icon: ICON.shirt, accent: '#FBE3EA', subtitle: 'Pruébale cosas antes de decidir' });
   const s = store.state;
   const draft = { ...s.equipped };
-  const pet = new PetCharacter({ equipped: draft, mood: 'happy', animation: 'idle', label: s.petName });
+  const pet = new PetCharacter({ equipped: draft, mood: 'happy', animation: 'idle', label: s.petName, growth: growthFromLevel(levelFromXp(s.xp)), fat: fatness(s.weight) });
   const stage = h('div', { class: 'wardrobe-stage' }, pet.el);
   const sections = h('div', { class: 'wardrobe-sections' });
   const slots: { key: keyof typeof draft; cat: Category; label: string }[] = [

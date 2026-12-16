@@ -43,6 +43,8 @@ export interface PetOptions {
   label?: string;
   /** Lo gordito que está: 0 (normal) … 1 (muy gordito). */
   fat?: number;
+  /** Crecimiento inicial: 0 (bebé) … 1 (adulto). Sin animación al abrir. */
+  growth?: number;
 }
 
 type Brow = 'none' | 'angry' | 'sad' | 'raised' | 'sly';
@@ -183,6 +185,7 @@ export class PetCharacter {
     this.base = opts.animation && CONTINUOUS.has(opts.animation) ? opts.animation : 'idle';
     this.isStatic = !!opts.static;
     this.fat = this.fatTarget = Math.max(0, Math.min(1, opts.fat ?? 0));
+    this.grow = this.growTarget = Math.max(0, Math.min(1, opts.growth ?? 1));
     this.el = this.build(opts.label ?? 'Scuffy');
     if (opts.size !== undefined) this.el.style.width = typeof opts.size === 'number' ? `${opts.size}px` : opts.size;
     this.setEquipped({ ...this.equipped, ...opts.equipped });

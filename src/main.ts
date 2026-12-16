@@ -81,7 +81,10 @@ for (const r of ROOMS) {
 }
 const night = h('div', { class: 'night', 'aria-hidden': 'true' });
 const ambient = h('div', { class: 'ambient', 'aria-hidden': 'true' }, h('i', { class: 'amb golden' }), h('i', { class: 'amb dusk' }), h('i', { class: 'amb dark' }), h('i', { class: 'lamp' }));
-const pet = new PetCharacter({ animation: 'idle', equipped: store.state.equipped, label: store.state.petName });
+const pet = new PetCharacter({
+  animation: 'idle', equipped: store.state.equipped, label: store.state.petName,
+  growth: growthFromLevel(levelFromXp(store.state.xp)), fat: fatness(store.state.weight),
+});
 const petWrap = h('div', { class: 'pet-wrap' }, pet.el);
 const roomTitle = h('h1', { class: 'room-title', 'aria-live': 'polite' });
 const prevBtn = h('button', { class: 'icon-btn nav prev', 'aria-label': 'Habitación anterior', html: ICON.left });
@@ -98,6 +101,10 @@ const dockBtns = ROOMS.map((r, i) => {
   return b;
 });
 app.append(header, stage, controls, dock);
+// Los avisos salen justo debajo de la cabecera, sin tapar las monedas.
+const syncHudH = () => document.documentElement.style.setProperty('--hud-h', `${header.getBoundingClientRect().bottom}px`);
+new ResizeObserver(syncHudH).observe(header);
+window.addEventListener('resize', syncHudH);
 
 // ---------------- Navegación entre habitaciones (swipe con muelle) ----------------
 let room = 0;
@@ -715,7 +722,8 @@ function levelUp(from: number, to: number) {
   } else if (!grew) parts.push(h('p', { class: 'muted' }, 'Sigue jugando para desbloquear más cosas.'));
   parts.push(h('div', { class: 'sheet-actions' }, h('button', { class: 'btn primary', onclick: () => sheet.close() }, '¡Genial!')));
   sheet.body.append(...parts);
-  sheet.open();
+  // Primero se le ve crecer y celebrarlo; después sale la hoja del nivel.
+  window.setTimeout(() => sheet.open(), to <= GROWTH_MAX_LEVEL ? 1500 : 300);
 }
 
 function escapeHtml(s: string) {
