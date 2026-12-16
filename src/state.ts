@@ -107,7 +107,16 @@ export function migrate(raw: unknown, now = Date.now()): GameState {
   return s;
 }
 
-export function load(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage, now = Date.now()): GameState {
+/** localStorage puede no existir o lanzar error (p. ej. en marcos aislados). */
+function defaultStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function load(storage: Pick<Storage, 'getItem'> | undefined = defaultStorage(), now = Date.now()): GameState {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
     if (!raw) return createInitialState(now);
@@ -117,7 +126,7 @@ export function load(storage: Pick<Storage, 'getItem'> | undefined = globalThis.
   }
 }
 
-export function save(state: GameState, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
+export function save(state: GameState, storage: Pick<Storage, 'setItem'> | undefined = defaultStorage()) {
   try {
     storage?.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
