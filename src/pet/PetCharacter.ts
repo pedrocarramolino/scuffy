@@ -333,6 +333,17 @@ export class PetCharacter {
 
   private fat = 0;
   private fatTarget = 0;
+  private grow = 1;
+  private growTarget = 1;
+
+  /** Crecimiento: 0 = bebé (pequeño, ojazos, orejitas, rizo), 1 = adulto. */
+  setGrowth(g: number) {
+    this.growTarget = Math.max(0, Math.min(1, Number.isFinite(g) ? g : 1));
+    if (this.isStatic || this.reduced) {
+      this.grow = this.growTarget;
+      this.applyTransforms();
+    }
+  }
 
   setDirt(level: number) {
     const n = Math.round(Math.max(0, Math.min(1, level)) * DIRT_SPOTS.length);
@@ -499,8 +510,8 @@ export class PetCharacter {
       <path d="${TAIL}" fill="none" stroke="${OUTLINE}" stroke-width="5" stroke-linejoin="round"/>
     </g>
     <g data-q="ears">
-      <g><path d="${EAR_OUT}" style="fill:var(--shade)" stroke="${OUTLINE}" stroke-width="5" stroke-linejoin="round"/><path d="${EAR_IN}" style="fill:var(--ear-in)"/></g>
-      <g transform="${MIRROR}"><path d="${EAR_OUT}" style="fill:var(--shade)" stroke="${OUTLINE}" stroke-width="5" stroke-linejoin="round"/><path d="${EAR_IN}" style="fill:var(--ear-in)"/></g>
+      <g data-q="earL"><path d="${EAR_OUT}" style="fill:var(--shade)" stroke="${OUTLINE}" stroke-width="5" stroke-linejoin="round"/><path d="${EAR_IN}" style="fill:var(--ear-in)"/></g>
+      <g data-q="earR"><g transform="${MIRROR}"><path d="${EAR_OUT}" style="fill:var(--shade)" stroke="${OUTLINE}" stroke-width="5" stroke-linejoin="round"/><path d="${EAR_IN}" style="fill:var(--ear-in)"/></g></g>
     </g>
     <g data-q="feet" style="fill:var(--shade)" stroke="${OUTLINE}" stroke-width="4.5">
       <ellipse cx="106" cy="247" rx="22" ry="9"/><ellipse cx="194" cy="247" rx="22" ry="9"/>
@@ -521,6 +532,7 @@ export class PetCharacter {
       <ellipse data-q="fxsick" cx="150" cy="135" rx="120" ry="80" fill="#9BC53D" opacity=".2" style="display:none"/>
     </g>
     <path d="${BODY}" fill="none" stroke="${OUTLINE}" stroke-width="5" stroke-linejoin="round"/>
+    <path data-q="curl" d="M148 55 C141 37 153 26 164 31 C174 36 169 49 160 46 C154 44 156 37 161 38" fill="none" stroke="${OUTLINE}" stroke-width="5" stroke-linecap="round" opacity="0"/>
     <g data-q="mask" style="fill:var(--mask)">
       <ellipse cx="${MASK_L.cx}" cy="${MASK_L.cy}" rx="${MASK_L.rx}" ry="${MASK_L.ry}" transform="rotate(${MASK_L.rot} ${MASK_L.cx} ${MASK_L.cy})"/>
       <ellipse cx="${MASK_L.cx}" cy="${MASK_L.cy}" rx="${MASK_L.rx}" ry="${MASK_L.ry}" transform="${MIRROR} rotate(${MASK_L.rot} ${MASK_L.cx} ${MASK_L.cy})"/>
@@ -684,6 +696,10 @@ export class PetCharacter {
 
     if (this.oneShot && this.t > this.oneShotUntil) this.oneShot = null;
     this.renderFace();
+    if (this.grow !== this.growTarget) {
+      this.grow += (this.growTarget - this.grow) * Math.min(1, dt * 1.6);
+      if (Math.abs(this.grow - this.growTarget) < 0.002) this.grow = this.growTarget;
+    }
     if (this.fat !== this.fatTarget) {
       this.fat += (this.fatTarget - this.fat) * Math.min(1, dt * 2.5);
       if (Math.abs(this.fat - this.fatTarget) < 0.002) this.fat = this.fatTarget;
@@ -766,8 +782,12 @@ export class PetCharacter {
     // Gordito: más ancho, un pelín más bajo y algo más pequeño para que quepa.
     const wide = 1 + 0.3 * this.fat;
     const k = 1 / (1 + 0.15 * this.fat);
-    const sx0 = this.sp.sx.value * ox * wide * k;
-    const sy = this.sp.sy.value * oy * (1 - 0.06 * this.fat) * k;
+    // Bebé: más pequeño y algo más redondito; las proporciones cambian abajo.
+    const baby = 1 - this.grow;
+    const size = 0.56 + 0.44 * Math.pow(this.grow, 0.85);
+    const sx0 = this.sp.sx.value * ox * wide * k * size * (1 + 0.06 * baby);
+    const sy = this.sp.sy.value * oy * (1 - 0.06 * this.fat) * k * size * (1 - 0.05 * baby);
+    this.applyGrowth(baby);
     this.q.chin.setAttribute('opacity', Math.max(0, (this.fat - 0.35) / 0.4).toFixed(2));
     const unwide = `translate(150 0) scale(${(1 / wide).toFixed(4)} 1) translate(-150 0)`;
     this.q.face.setAttribute('transform', unwide);
@@ -792,10 +812,27 @@ export class PetCharacter {
       'transform',
       `translate(0 ${y.toFixed(2)}) translate(150 250) rotate(${rot.toFixed(2)}) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) translate(-150 -250)`,
     );
-    const sh = Math.max(0.55, 1 + y / 260) * wide * k;
+    const sh = Math.max(0.55, 1 + y / 260) * wide * k * size;
     this.q.shadow.setAttribute('transform', `translate(150 254) scale(${sh.toFixed(3)} 1) translate(-150 -254)`);
     const wagging = this.t < this.wagUntil || anim === 'joy';
     const wag = this.reduced || this.isStatic ? 0 : wagging ? Math.sin(this.t * 18) * 14 : Math.sin(this.t * 2.2) * 3;
-    this.q.tail.setAttribute('transform', `rotate(${wag.toFixed(2)} 244 224)`);
+    const tl = 1 - 0.38 * baby;
+    this.q.tail.setAttribute('transform', `rotate(${wag.toFixed(2)} 244 224) translate(244 224) scale(${tl.toFixed(3)}) translate(-244 -224)`);
+  }
+
+  private lastBaby = -1;
+  /** Proporciones de bebé: ojos y antifaz más grandes, orejas pequeñas y un rizo. */
+  private applyGrowth(baby: number) {
+    if (Math.abs(baby - this.lastBaby) < 0.001) return;
+    this.lastBaby = baby;
+    const sc = (cx: number, cy: number, k: number) => `translate(${cx} ${cy}) scale(${k.toFixed(4)}) translate(${-cx} ${-cy})`;
+    const e = 1 + 0.2 * baby;
+    this.q.eyeL.setAttribute('transform', sc(EYE_L.cx, EYE_L.cy, e));
+    this.q.eyeR.setAttribute('transform', sc(EYE_R.cx, EYE_R.cy, e));
+    this.q.mask.setAttribute('transform', sc(150, EYE_L.cy, 1 + 0.13 * baby));
+    const ea = 1 - 0.34 * baby;
+    this.q.earL.setAttribute('transform', sc(104, 96, ea));
+    this.q.earR.setAttribute('transform', sc(196, 96, ea));
+    this.q.curl.setAttribute('opacity', Math.max(0, Math.min(1, (baby - 0.7) / 0.2)).toFixed(2));
   }
 }

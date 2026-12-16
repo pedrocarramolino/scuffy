@@ -787,3 +787,7 @@ body { background: #F2F8EC; }
 .level .xp { background: rgba(41,29,25,.14); }
 .needs { box-shadow: 0 0 0 1px rgba(41,29,25,.07); }
 .pill { box-shadow: inset 0 0 0 1.5px rgba(200,140,0,.35); }
+.level .age { font-weight: 700; color: #6E5B51; }
+.grow-note { margin: 0; text-align: center; font-family: var(--display); font-weight: 600; font-size: 1.1rem; }
+.level { flex-wrap: nowrap; white-space: nowrap; }
+.level .xp { width: 52px; flex: 0 0 auto; }

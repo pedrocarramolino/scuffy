@@ -360,3 +360,21 @@ export function registerPlay(state: GameState, gameId: string, now = Date.now())
   // moverse adelgaza un poco
   addWeight(state, -1);
 }
+
+/** Scuffy nace bebé y crece con cada nivel hasta el 20. */
+export const GROWTH_MAX_LEVEL = 20;
+export function growthFromLevel(level: number) {
+  return Math.max(0, Math.min(1, (level - 1) / (GROWTH_MAX_LEVEL - 1)));
+}
+export const AGE_STAGES = [
+  { from: 1, name: 'Bebé' },
+  { from: 5, name: 'Pequeño' },
+  { from: 10, name: 'Joven' },
+  { from: 15, name: 'Adolescente' },
+  { from: GROWTH_MAX_LEVEL, name: 'Adulto' },
+] as const;
+export function ageStage(level: number) {
+  let st: (typeof AGE_STAGES)[number] = AGE_STAGES[0];
+  for (const a of AGE_STAGES) if (level >= a.from) st = a;
+  return st;
+}

@@ -3,7 +3,7 @@ import '@fontsource-variable/nunito';
 import './styles.css';
 import { PetCharacter, type Mood, type PetAnimation } from './pet/PetCharacter';
 import { store } from './store';
-import { addWeight, claimDaily, fatness, isSick, levelFromXp, levelProgress, weightStage, WEIGHT_STAGES, type GameState } from './state';
+import { addWeight, ageStage, growthFromLevel, GROWTH_MAX_LEVEL, claimDaily, fatness, isSick, levelFromXp, levelProgress, weightStage, WEIGHT_STAGES, type GameState } from './state';
 import { BACKGROUNDS, ITEM_BY_ID, ITEMS } from './catalog';
 import { GAMES } from './games/registry';
 import { TIERS } from './economy';
@@ -507,6 +507,7 @@ function goPatio() {
   openPatio({
     level: levelFromXp(store.state.xp),
     skin: getSkin(store.state.equipped.skin),
+    growth: growthFromLevel(levelFromXp(store.state.xp)),
     sky: () => sky,
     sfx,
     onScore: (what) => {
@@ -649,8 +650,9 @@ function refresh() {
   nameEl.textContent = s.petName;
   pet.el.setAttribute('aria-label', s.petName);
   const lp = levelProgress(s.xp);
-  levelEl.innerHTML = `<span class="lv">Nivel ${lp.level}</span><span class="xp"><span style="width:${(lp.ratio * 100).toFixed(1)}%"></span></span>`;
-  levelEl.setAttribute('aria-label', `Nivel ${lp.level}, ${lp.into} de ${lp.needed} XP`);
+  pet.setGrowth(growthFromLevel(lp.level));
+  levelEl.innerHTML = `<span class="lv">Nivel ${lp.level}</span><span class="age">${ageStage(lp.level).name}</span><span class="xp"><span style="width:${(lp.ratio * 100).toFixed(1)}%"></span></span>`;
+  levelEl.setAttribute('aria-label', `Nivel ${lp.level} (${ageStage(lp.level).name}), ${lp.into} de ${lp.needed} XP`);
   coinsEl.innerHTML = `${ICON.coin}<span>${s.coins}</span>`;
   for (const n of NEEDS) {
     const v = n.key === 'health' ? s.health : s.needs[n.key];
@@ -698,14 +700,21 @@ function levelUp(from: number, to: number) {
   sfx.levelUp();
   pet.play('joy');
   const newGames = GAMES.filter((g) => TIERS[g.tier].unlock > from && TIERS[g.tier].unlock <= to);
+  const name = store.state.petName;
+  const grew = to <= GROWTH_MAX_LEVEL;
+  const newStage = ageStage(to).name !== ageStage(from).name ? ageStage(to).name : null;
   const sheet = new Sheet(`¡Nivel ${to}!`);
-  sheet.body.append(
-    h('div', { class: 'levelup-badge' }, String(to)),
-    newGames.length
-      ? h('div', {}, h('p', {}, `Nuevos minijuegos (${TIERS[newGames[0].tier].label}):`), h('ul', { class: 'unlock-list' }, ...newGames.map((g) => h('li', {}, g.name))))
-      : h('p', { class: 'muted' }, 'Sigue jugando para desbloquear más cosas.'),
-    h('div', { class: 'sheet-actions' }, h('button', { class: 'btn primary', onclick: () => sheet.close() }, '¡Genial!')),
-  );
+  const parts: HTMLElement[] = [h('div', { class: 'levelup-badge' }, String(to))];
+  if (grew) {
+    parts.push(h('p', { class: 'grow-note' }, newStage
+      ? `¡${name} ha crecido! Ya es ${newStage.toLowerCase()}.`
+      : to === GROWTH_MAX_LEVEL ? `¡${name} ya es adulto!` : `${name} ha crecido un poquito.`));
+  }
+  if (newGames.length) {
+    parts.push(h('div', {}, h('p', {}, `Nuevos minijuegos (${TIERS[newGames[0].tier].label}):`), h('ul', { class: 'unlock-list' }, ...newGames.map((g) => h('li', {}, g.name)))));
+  } else if (!grew) parts.push(h('p', { class: 'muted' }, 'Sigue jugando para desbloquear más cosas.'));
+  parts.push(h('div', { class: 'sheet-actions' }, h('button', { class: 'btn primary', onclick: () => sheet.close() }, '¡Genial!')));
+  sheet.body.append(...parts);
   sheet.open();
 }
 

@@ -19,6 +19,7 @@ const BOUNCE: Record<BallKind, number> = { beach: 0.74, basket: 0.68, soccer: 0.
 export interface PatioOpts {
   level: number;
   skin: SkinColors;
+  growth: number;
   sky: () => SkyMix | null;
   sfx: typeof Sfx;
   onScore: (what: 'basket' | 'goal') => void;
@@ -139,7 +140,8 @@ export function openPatio(o: PatioOpts) {
   updateScore();
 
   // ---------- física ----------
-  const petOval = () => ({ cx: pet.x + 6, cy: ground - 64 - pet.hop, rx: 72, ry: 60 });
+  const PS = 0.6 + 0.4 * o.growth;
+  const petOval = () => ({ cx: pet.x + 6 * PS, cy: ground - 64 * PS - pet.hop, rx: 72 * PS, ry: 60 * PS });
 
   const bouncePoint = (px: number, py: number, pr: number, e = 0.5) => {
     const dx = ball.x - px, dy = ball.y - py;
@@ -410,9 +412,9 @@ export function openPatio(o: PatioOpts) {
 
     // ---- Scuffy ----
     g.fillStyle = 'rgba(41,29,25,.16)';
-    g.beginPath(); g.ellipse(pet.x + 6, ground + 2, 64 * (1 - pet.hop / 300), 8, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(pet.x + 6 * PS, ground + 2, 64 * PS * (1 - pet.hop / 300), 8, 0, 0, 7); g.fill();
     const lookP = { x: ball.x, y: ball.y };
-    drawScuffy(g, pet.x, ground - pet.hop, 170, o.skin, pet.face, { look: lookP, flip: pet.flip, squash: pet.squash !== 1 ? pet.squash : undefined });
+    drawScuffy(g, pet.x, ground - pet.hop, 170 * PS, o.skin, pet.face, { look: lookP, flip: pet.flip, squash: pet.squash !== 1 ? pet.squash : undefined });
 
     // ---- pelota ----
     const air = Math.max(0, ground - R - ball.y);
